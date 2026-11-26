@@ -66,7 +66,8 @@ assert builtins.elem "camofox-browser.service" netcup.systemd.services.camoflare
 assert builtins.elem 8191 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
 assert !(builtins.elem 8191 netcup.networking.firewall.allowedTCPPorts);
 assert lib.hasInfix "git.${domain}" caddyfile;
-assert lib.hasInfix "gemini.${domain}" caddyfile;
+assert !(netcup.virtualisation.quadlet.containers ? gemini-fastapi);
+assert !(lib.hasInfix "gemini.${domain}" caddyfile);
 assert lib.hasInfix "vault.${domain}" caddyfile;
 assert lib.hasInfix "auth.${domain}" caddyfile;
 assert lib.hasInfix "streamweave.${domain}" caddyfile;
