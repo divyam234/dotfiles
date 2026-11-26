@@ -35,6 +35,8 @@ let
     "restic/password"
     "restic/rclone_conf"
     "restic/repository"
+    "streamweave/admin_token"
+    "streamweave/master_key"
     "tailscale/oauth_client_secret"
     "teldrive/data_key"
     "teldrive/encryption_key"
@@ -101,6 +103,7 @@ let
     "gproxy.env"
     "postgres.env"
     "redis.env"
+    "streamweave.env"
     "teldrive.env"
     "vaultwarden.env"
   ];
