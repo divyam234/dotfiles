@@ -11,14 +11,14 @@ let
   source = fetchFromGitHub {
     owner = "divyam234";
     repo = "capri-linux";
-    rev = "a8c2f8e868bcf1a3e9ad9d75d0d9aa2f72e9e1ee";
-    hash = "sha256-AQTVylFBkFvZrKZiUm6AfhJmGk7lEdEnMvD2QVU6IOY=";
+    rev = "876688ad3e8676eb7bf22fdaa2d68b86e2098e48";
+    hash = "sha256-shxyFkQZOCi0++c3Ca/WjnTaBU6nwytlf7LjHRDWJgM=";
   };
 
   kernel = buildLinux {
     pname = "linux-capri";
-    version = "7.4-rc3";
-    modDirVersion = "7.4.0-rc3-capri";
+    version = "7.4-rc5";
+    modDirVersion = "7.4.0-rc5-capri";
     src = source;
     # Start from the tested Capri device defconfig, not all ARM64 platforms.
     # NixOS common options and hardware overrides are layered on top.
