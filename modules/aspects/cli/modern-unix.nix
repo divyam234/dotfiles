@@ -54,7 +54,10 @@
         programs = {
           bat.enable = true;
 
-          btop.enable = true;
+          btop = {
+            enable = true;
+            settings.shown_gpus = "";
+          };
 
           broot.enable = true;
 

@@ -42,6 +42,6 @@
     vulkan-tools
     mesa-demos
     intel-gpu-tools
-    nvtopPackages.full
+    nvtop
   ];
 }

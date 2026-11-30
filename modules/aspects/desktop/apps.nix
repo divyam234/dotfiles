@@ -7,7 +7,6 @@
         home.packages = with pkgs; [
           baobab
           disktree
-          foliate
           gnome-disk-utility
           gparted
           localsend
@@ -28,24 +27,28 @@
 
         xdg.mimeApps = {
           enable = true;
-          defaultApplications = lib.genAttrs [
-            "video/mp4"
-            "video/mpeg"
-            "video/ogg"
-            "video/quicktime"
-            "video/webm"
-            "video/x-matroska"
-            "video/x-msvideo"
-            "video/x-ms-wmv"
-            "audio/aac"
-            "audio/flac"
-            "audio/mp4"
-            "audio/mpeg"
-            "audio/ogg"
-            "audio/x-wav"
-            "application/ogg"
-            "application/x-matroska"
-          ] (_: [ "hakone.desktop" ]);
+          defaultApplications =
+            lib.genAttrs [
+              "video/mp4"
+              "video/mpeg"
+              "video/ogg"
+              "video/quicktime"
+              "video/webm"
+              "video/x-matroska"
+              "video/x-msvideo"
+              "video/x-ms-wmv"
+              "audio/aac"
+              "audio/flac"
+              "audio/mp4"
+              "audio/mpeg"
+              "audio/ogg"
+              "audio/x-wav"
+              "application/ogg"
+              "application/x-matroska"
+            ] (_: [ "hakone.desktop" ])
+            // {
+              "application/pdf" = [ "ai.storyteller.pdfcraft.desktop" ];
+            };
         };
       };
   };

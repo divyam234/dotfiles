@@ -8,7 +8,6 @@
           adw-gtk3
           nemo-with-extensions
           pix
-          evince
           file-roller
           nwg-look
         ];
@@ -34,7 +33,6 @@
           defaultApplications = {
             "inode/directory" = [ "nemo.desktop" ];
             "application/x-gnome-saved-search" = [ "nemo.desktop" ];
-            "application/pdf" = [ "org.gnome.Evince.desktop" ];
             "image/jpeg" = [ "pix.desktop" ];
             "image/png" = [ "pix.desktop" ];
             "image/webp" = [ "pix.desktop" ];

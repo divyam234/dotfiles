@@ -28,7 +28,7 @@
             intel-gpu-tools
             libva-utils
             mesa-demos
-            nvtopPackages.full
+            nvtop
             vulkan-tools
           ];
         };
