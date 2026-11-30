@@ -7,7 +7,7 @@ Personal NixOS and Home Manager configurations, built with [Nix flakes](https://
 | Host | Hardware | Platform | Role |
 | --- | --- | --- | --- |
 | [`laptop`](hosts/laptop/) | Intel Core i5-8300H, Intel + NVIDIA graphics | `x86_64-linux` | Workstation with MSI EC controls and Btrfs |
-| [`ideapad`](hosts/ideapad/) | Intel Core i3-7100U, Intel + AMD graphics | `x86_64-linux` | Workstation with Intel media acceleration and rclone WebDAV |
+| [`ideapad`](hosts/ideapad/) | Intel Core i3-7100U, Intel + AMD graphics | `x86_64-linux` | Workstation with Intel media acceleration |
 | [`homelab`](hosts/homelab/) | AMD A6-7310 with Radeon R4 graphics | `x86_64-linux` | Home server with attached storage and a Librespot audio receiver |
 | [`netcup`](hosts/netcup/) | ARM virtual machine | `aarch64-linux` | Service host with Caddy, PostgreSQL, Redis, backups, and a Tailscale exit node |
 | [`capri`](hosts/capri/) | Motorola Moto G10 Power (XT2127-4), Qualcomm SM4250 | `aarch64-linux` | Native NixOS phone configuration with a custom kernel/U-Boot, TelDrive, and a Tailscale exit node |

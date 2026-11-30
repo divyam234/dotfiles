@@ -53,5 +53,4 @@ assert
   builtins.substring 0 (builtins.stringLength
     home.sops.templates."opencode.env".content
   ) home.sops.templates."omp.env".content == home.sops.templates."opencode.env".content;
-assert !(builtins.hasAttr "rclone-serve-webdav" home.systemd.user.services);
 true
