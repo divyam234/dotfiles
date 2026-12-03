@@ -9,8 +9,7 @@
       };
       zramSwap = {
         enable = true;
-        algorithm = "zstd";
-        memoryPercent = 25;
+        algorithm = "lz4";
       };
     };
   };

@@ -49,12 +49,7 @@
               ];
             };
 
-            nightlight = {
-              enabled = true;
-              force = true;
-              temperature_day = 8500;
-              temperature_night = 5000;
-            };
+            nightlight.enabled = false;
 
             shell = {
               polkit_agent = true;
