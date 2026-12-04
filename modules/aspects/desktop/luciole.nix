@@ -1,10 +1,5 @@
 { den, inputs, ... }:
 {
-  flake-file.inputs.luciole = {
-    url = "github:noctalia-dev/luciole";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   den.aspects.luciole.homeManager =
     {
       config,
@@ -16,7 +11,7 @@
       colors = config.lib.stylix.colors.withHashtag;
     in
     {
-      imports = [ inputs.luciole.homeModules.default ];
+      imports = [ inputs.nix-pkgs.homeManagerModules.luciole ];
       programs.luciole = {
         enable = true;
         settings.browser.color_scheme = lib.mkDefault "auto";

@@ -1,4 +1,4 @@
-{ den, inputs, ... }:
+{ den, ... }:
 {
   den.aspects.portals = {
     nixos =
@@ -19,7 +19,7 @@
             };
           };
           extraPortals = [
-            inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
+            pkgs.luciole
             pkgs.xdg-desktop-portal-gtk
           ];
         };

@@ -312,15 +312,38 @@
         ]
       },
       "locked": {
-        "lastModified": 1796349746,
-        "narHash": "sha256-8qRaWb6zlTNtE8VqUDfF4P7pDaUX28mzwXPzgXFaDt4=",
+        "lastModified": 1796336507,
+        "narHash": "sha256-RG+wFLJzWI58MYYsb4v0D716NYIXMO8vHc/CYX0OqV0=",
         "owner": "noctalia-dev",
         "repo": "luciole",
-        "rev": "0c276c85a07aad54c3bae41800bb303b201f97b0",
+        "rev": "785dcadc9e39d3f1b8aaad7866c1285a4be66460",
         "type": "github"
       },
       "original": {
         "owner": "noctalia-dev",
+        "ref": "v1.0.0",
+        "repo": "luciole",
+        "type": "github"
+      }
+    },
+    "luciole_2": {
+      "inputs": {
+        "nixpkgs": [
+          "nix-pkgs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796336507,
+        "narHash": "sha256-RG+wFLJzWI58MYYsb4v0D716NYIXMO8vHc/CYX0OqV0=",
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "rev": "785dcadc9e39d3f1b8aaad7866c1285a4be66460",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "ref": "v1.0.0",
         "repo": "luciole",
         "type": "github"
       }
@@ -348,16 +371,17 @@
     "nix-pkgs": {
       "inputs": {
         "home-manager": "home-manager_2",
+        "luciole": "luciole_2",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1796334102,
-        "narHash": "sha256-bL+G53g4wXRIXCXyE2wLIBXFtC4hKyOmZuJJq+NfkTg=",
+        "lastModified": 1796376051,
+        "narHash": "sha256-rLIDM+ogtMEd4DzSueH+MKOyDoWWXh3HE05PgBrWY1g=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "d44d17cf0b614d4c29ed8e12655f8480b3e52c54",
+        "rev": "828f036fbd7d8b089f585f5e202b78b24c93fab7",
         "type": "github"
       },
       "original": {

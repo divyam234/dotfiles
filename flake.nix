@@ -30,10 +30,6 @@
       url = "github:pfassina/lazyvim-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    luciole = {
-      url = "github:noctalia-dev/luciole";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nix-cache = {
       url = "github:divyam234/nix-cache";
       inputs.nixpkgs.follows = "nixpkgs";
