@@ -6,7 +6,6 @@
       {
         home.packages = with pkgs; [
           baobab
-          disktree
           gnome-disk-utility
           gparted
           localsend
