@@ -76,7 +76,7 @@ in
               wallpaper = {
                 path = toString config.stylix.image;
                 fill_mode = "crop";
-                blur = 0.75;
+                blur = 0.3;
                 tint = 0.2;
               };
             };
