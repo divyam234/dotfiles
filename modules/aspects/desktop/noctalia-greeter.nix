@@ -1,0 +1,95 @@
+{ den, lib, ... }:
+let
+  displayConfig = import ../../../lib/display-layout.nix { inherit lib; };
+in
+{
+  den.schema.host = {
+    options.greeter = lib.mkOption {
+      type = lib.types.submodule {
+        options.output.scale = lib.mkOption {
+          type = lib.types.nullOr (lib.types.addCheck lib.types.float (value: value > 0.0));
+          default = 1.25;
+          description = "Noctalia Greeter output scale override.";
+        };
+      };
+      default = { };
+      description = "Host-specific greeter settings.";
+    };
+  };
+
+  den.aspects.noctalia-greeter = { user, ... }: {
+    nixos =
+      {
+        config,
+        host,
+        pkgs,
+        ...
+      }:
+      let
+        inherit (displayConfig host) greeterLayout greeterScale;
+        colors = config.lib.stylix.colors.withHashtag;
+      in
+      {
+        services.displayManager.noctalia-greeter = {
+          enable = true;
+          package = pkgs.noctalia-greeter;
+
+          extraArgs = [
+            "--session"
+            "niri"
+            "--user"
+            user.userName
+          ];
+
+          cursorTheme = {
+            package = pkgs.bibata-cursors;
+            name = "Bibata-Modern-Classic";
+          };
+
+          settings = {
+            appearance = {
+              scheme = "Synced";
+              password_style = "random";
+              hide_logo = true;
+              scheme_selector_position = "hidden";
+              font_family = config.stylix.fonts.sansSerif.name;
+              theme_mode = if config.stylix.polarity == "light" then "light" else "dark";
+              corner_radius_scale = 1.0;
+              palette = {
+                primary = colors.base0D;
+                on_primary = colors.base00;
+                secondary = colors.base0E;
+                on_secondary = colors.base00;
+                tertiary = colors.base0C;
+                on_tertiary = colors.base00;
+                error = colors.base08;
+                on_error = colors.base00;
+                surface = colors.base00;
+                on_surface = colors.base05;
+                surface_variant = colors.base01;
+                on_surface_variant = colors.base04;
+                outline = colors.base03;
+                shadow = colors.base00;
+                hover = colors.base0C;
+                on_hover = colors.base00;
+              };
+              wallpaper = {
+                path = toString config.stylix.image;
+                fill_mode = "crop";
+                blur = 0.75;
+                tint = 0.2;
+              };
+            };
+            clock.position = "top-center";
+            cursor.size = 24;
+            output = {
+              layout = greeterLayout;
+              scale = greeterScale;
+            };
+            session.default = "niri";
+            user.default = user.userName;
+          };
+        };
+      };
+  };
+}
