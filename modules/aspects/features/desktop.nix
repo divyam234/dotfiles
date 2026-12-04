@@ -14,6 +14,7 @@
       den.aspects.tern
       den.aspects.niri
       den.aspects.noctalia
+      den.aspects.luciole
       den.aspects.ghostty
       den.aspects.zed
       den.aspects.sublime
