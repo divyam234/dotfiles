@@ -27,6 +27,7 @@ in
     nix-pkgs = {
       url = "github:divyam234/nix-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
     teldrive = {
       url = "github:tgdrive/teldrive";

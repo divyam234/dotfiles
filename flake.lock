@@ -248,27 +248,6 @@
         "type": "github"
       }
     },
-    "home-manager_2": {
-      "inputs": {
-        "nixpkgs": [
-          "nix-pkgs",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796309565,
-        "narHash": "sha256-iWVYnOfaPAyAwOsmObU2mZxdvAm70yruQ+hnThl5syw=",
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "type": "github"
-      }
-    },
     "import-tree": {
       "locked": {
         "lastModified": 1788467110,
@@ -306,27 +285,6 @@
       }
     },
     "luciole": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796336507,
-        "narHash": "sha256-RG+wFLJzWI58MYYsb4v0D716NYIXMO8vHc/CYX0OqV0=",
-        "owner": "noctalia-dev",
-        "repo": "luciole",
-        "rev": "785dcadc9e39d3f1b8aaad7866c1285a4be66460",
-        "type": "github"
-      },
-      "original": {
-        "owner": "noctalia-dev",
-        "ref": "v1.0.0",
-        "repo": "luciole",
-        "type": "github"
-      }
-    },
-    "luciole_2": {
       "inputs": {
         "nixpkgs": [
           "nix-pkgs",
@@ -370,8 +328,10 @@
     },
     "nix-pkgs": {
       "inputs": {
-        "home-manager": "home-manager_2",
-        "luciole": "luciole_2",
+        "home-manager": [
+          "home-manager"
+        ],
+        "luciole": "luciole",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -470,7 +430,6 @@
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "lazyvim": "lazyvim",
-        "luciole": "luciole",
         "nix-cache": "nix-cache",
         "nix-pkgs": "nix-pkgs",
         "nixos-facter-modules": "nixos-facter-modules",
