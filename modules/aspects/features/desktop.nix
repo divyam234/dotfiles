@@ -34,6 +34,10 @@
         programs.dconf.enable = true;
 
         services = {
+          avahi = {
+            enable = true;
+            openFirewall = true;
+          };
           dbus.enable = true;
           gvfs.enable = true;
           udisks2.enable = true;

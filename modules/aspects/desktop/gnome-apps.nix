@@ -6,7 +6,6 @@
       {
         home.packages = with pkgs; [
           adw-gtk3
-          nemo-with-extensions
           pix
           file-roller
           nwg-look
@@ -22,17 +21,12 @@
             sort-directories-first = true;
           };
 
-          "org/cinnamon/desktop/applications/terminal" = {
-            exec = "ghostty";
-            exec-arg = "--working-directory";
-          };
         };
 
         xdg.mimeApps = {
           enable = true;
           defaultApplications = {
-            "inode/directory" = [ "nemo.desktop" ];
-            "application/x-gnome-saved-search" = [ "nemo.desktop" ];
+            "inode/directory" = [ "dev.noctalia.luciole.desktop" ];
             "image/jpeg" = [ "pix.desktop" ];
             "image/png" = [ "pix.desktop" ];
             "image/webp" = [ "pix.desktop" ];
