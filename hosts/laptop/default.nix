@@ -18,6 +18,10 @@
         ./msi-ec/kmod.nix
       ];
       facter.reportPath = ./facter.json;
+
+      # Initialize the hardware clock before timesyncd restores the saved system time.
+      boot.initrd.kernelModules = [ "rtc_cmos" ];
+
       hardware.i2c.enable = true;
       fileSystems."/mnt/drive" = {
         device = "/dev/disk/by-id/ata-ST1000LM048-2E7172_WL18LWDC-part1";
