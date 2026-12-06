@@ -25,6 +25,8 @@ assert
 assert
   userHome.systemd.user.services.opencode.Service.EnvironmentFile
   == userHome.systemd.user.services.openchamber.Service.EnvironmentFile;
+assert builtins.elem "OPENCHAMBER_LAN_URL=https://ai.${domain}"
+  userHome.systemd.user.services.openchamber.Service.Environment;
 assert builtins.hasAttr "opencode.env" userHome.sops.templates;
 assert builtins.hasAttr "opencode-server.env" userHome.sops.templates;
 assert !(builtins.hasAttr "imgresize" netcup.virtualisation.quadlet.containers);

@@ -70,6 +70,7 @@
                 "OPENCODE_HOST=http://localhost:4095"
                 "OPENCODE_SKIP_START=true"
                 "OPENCHAMBER_ALLOW_UNAUTHENTICATED_LAN=true"
+                "OPENCHAMBER_LAN_URL=https://ai.${host.domain}"
               ];
               Restart = "on-failure";
               RestartSec = "5s";
