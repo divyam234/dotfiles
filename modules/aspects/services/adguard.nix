@@ -1,14 +1,6 @@
 { den, ... }:
 {
   den.aspects.adguard = { user, ... }: {
-    caddyLayer4Routes = [
-      ''
-        @s5 socks5
-        route @s5 {
-          proxy gluetun:1081
-        }
-      ''
-    ];
     nixos =
       {
         config,
