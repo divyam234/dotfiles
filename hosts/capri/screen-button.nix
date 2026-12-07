@@ -8,12 +8,12 @@ in
   systemd.services.capri-screen-button = {
     description = "Capri assistant-button screen toggle";
     wantedBy = [ "multi-user.target" ];
-    wants = [ "capri-buffyboard.service" ];
+    wants = [ "buffyboard.service" ];
     after = [
       "systemd-udev-trigger.service"
       "systemd-vconsole-setup.service"
       "getty@tty1.service"
-      "capri-buffyboard.service"
+      "buffyboard.service"
     ];
     unitConfig = {
       ConditionPathExists = "/sys/class/graphics/fb0/blank";

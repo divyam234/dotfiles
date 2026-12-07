@@ -1,17 +1,15 @@
-From: Capri NixOS maintainers
-Subject: [PATCH] cmd: bootmenu: return to Capri menu after commands
+Subject: [PATCH] cmd: bootmenu: return to the phone menu after commands
 
 Recreate the untimed main menu after a diagnostic command or generation
-picker returns, without recursive run menucmd calls. The built-in console
-entry still exits; the six-second delay applies only on first entry.
-
+picker returns, without recursive "run menucmd" calls. The built-in console
+entry still exits; the initial delay applies only on first entry.
 --- a/cmd/bootmenu.c
 +++ b/cmd/bootmenu.c
 @@ -700,6 +700,16 @@
  	if (delay_str)
  		delay = (int)simple_strtol(delay_str, NULL, 10);
  
-+	if (IS_ENABLED(CONFIG_MOTOROLA_CAPRI)) {
++	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU)) {
 +		int ret;
 +
 +		do {

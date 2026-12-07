@@ -106,10 +106,12 @@
         installer.config.system.build.isoImage;
       netcup = self.nixosConfigurations.netcup.config;
       capri = self.nixosConfigurations.capri.config;
+      lemonades = self.nixosConfigurations.lemonades.config;
       homelab = self.nixosConfigurations.homelab.config;
       ideapad = self.nixosConfigurations.ideapad.config;
       laptop = self.nixosConfigurations.laptop.config;
       capriBoot = pkgs.callPackage ../packages/capri/uboot { };
+      lemonadesBoot = pkgs.callPackage ../packages/lemonades/uboot { };
       home = laptop.home-manager.users.bhunter;
       contracts = {
         capri = import ../lib/checks/capri.nix { inherit capri lib; };
@@ -196,6 +198,10 @@
           capri-rootfs-image = self.nixosConfigurations.capri.config.system.build.rootfsImage;
           capri-uboot = capriBoot.uboot;
           capri-uboot-boot-image = capriBoot.bootImage;
+          lemonades-kernel = self.nixosConfigurations.lemonades.config.boot.kernelPackages.kernel;
+          lemonades-rootfs-image = lemonades.system.build.rootfsImage;
+          lemonades-uboot = lemonadesBoot.uboot;
+          lemonades-uboot-boot-image = lemonadesBoot.bootImage;
         };
 
       formatter = pkgs.writeShellApplication {

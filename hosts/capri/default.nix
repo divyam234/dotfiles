@@ -6,6 +6,7 @@
       den.aspects.server
       den.aspects.audio
       den.aspects.home-manager-policy
+      den.aspects.phone
       den.aspects.librespot
       den.aspects.oci-service
       den.aspects.requires-domain
@@ -16,12 +17,10 @@
       { ... }:
       {
         imports = [
-          ./buffyboard.nix
           ./hardware.nix
           ./image.nix
           ./modem-nv.nix
           ./screen-button.nix
-          ./usb-ecm.nix
         ];
         system.stateVersion = "26.05";
         hardware.bluetooth = {

@@ -1,0 +1,30 @@
+{
+  lib,
+  pkgs,
+  ...
+}:
+let
+  # Monolithic SM8250 handset kernel: drivers are built in, so there is no
+  # module tree and no initrd module discovery.
+  kernel = pkgs.callPackage ../../packages/lemonades/kernel { };
+in
+{
+  boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
+
+  # The panel is the only console, so put the kernel log on the virtual
+  # terminal. As on capri there is no framebuffer handoff: the built-in msm
+  # DRM driver brings the panel up and fbcon attaches to it.
+  boot.kernelParams = [ "console=tty0" ];
+
+  # Native NixOS root in the former Android userdata partition.
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/NIXOS_LEMONADES";
+    fsType = "ext4";
+  };
+
+  # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.
+  hardware.deviceTree = {
+    enable = true;
+    name = "qcom/sm8250-oneplus-lemonades.dtb";
+  };
+}

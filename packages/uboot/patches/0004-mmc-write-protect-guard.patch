@@ -1,0 +1,59 @@
+diff --git a/cmd/mmc.c b/cmd/mmc.c
+index 81b1ca4..241fcdc 100644
+--- a/cmd/mmc.c
++++ b/cmd/mmc.c
+@@ -1122,6 +1122,7 @@ static int do_mmc_bkops_enable(struct cmd_tbl *cmdtp, int flag,
+ }
+ #endif
+ 
++#if CONFIG_IS_ENABLED(MMC_WRITE)
+ static int do_mmc_boot_wp(struct cmd_tbl *cmdtp, int flag,
+ 			  int argc, char * const argv[])
+ {
+@@ -1149,6 +1150,7 @@ static int do_mmc_boot_wp(struct cmd_tbl *cmdtp, int flag,
+ 	printf("boot areas protected\n");
+ 	return CMD_RET_SUCCESS;
+ }
++#endif
+ 
+ #if CONFIG_IS_ENABLED(CMD_MMC_REG)
+ static int do_mmc_reg(struct cmd_tbl *cmdtp, int flag,
+@@ -1240,8 +1242,8 @@ static int do_mmc_reg(struct cmd_tbl *cmdtp, int flag,
+ static struct cmd_tbl cmd_mmc[] = {
+ 	U_BOOT_CMD_MKENT(info, 1, 0, do_mmcinfo, "", ""),
+ 	U_BOOT_CMD_MKENT(read, 4, 1, do_mmc_read, "", ""),
+-	U_BOOT_CMD_MKENT(wp, 2, 0, do_mmc_boot_wp, "", ""),
+ #if CONFIG_IS_ENABLED(MMC_WRITE)
++	U_BOOT_CMD_MKENT(wp, 2, 0, do_mmc_boot_wp, "", ""),
+ 	U_BOOT_CMD_MKENT(write, 4, 0, do_mmc_write, "", ""),
+ 	U_BOOT_CMD_MKENT(erase, 3, 0, do_mmc_erase, "", ""),
+ #endif
+@@ -1306,12 +1308,14 @@ U_BOOT_CMD(
+ 	"MMC sub system",
+ 	"info - display info of the current MMC device\n"
+ 	"mmc read addr blk# cnt\n"
++#if CONFIG_IS_ENABLED(MMC_WRITE)
+ 	"mmc write addr blk# cnt\n"
+ #if CONFIG_IS_ENABLED(CMD_MMC_SWRITE)
+ 	"mmc swrite addr blk#\n"
+ #endif
+ 	"mmc erase blk# cnt\n"
+ 	"mmc erase partname\n"
++#endif
+ 	"mmc rescan [mode]\n"
+ 	"mmc part - lists available partition on current mmc device\n"
+ 	"mmc dev [dev] [part] [mode] - show or set current mmc device [partition] and set mode\n"
+@@ -1319,11 +1323,13 @@ U_BOOT_CMD(
+ 	"    [MMC_LEGACY, MMC_HS, SD_HS, MMC_HS_52, MMC_DDR_52, UHS_SDR12, UHS_SDR25,\n"
+ 	"    UHS_SDR50, UHS_DDR50, UHS_SDR104, MMC_HS_200, MMC_HS_400, MMC_HS_400_ES]\n"
+ 	"mmc list - lists available devices\n"
++#if CONFIG_IS_ENABLED(MMC_WRITE)
+ 	"mmc wp [PART] - power on write protect boot partitions\n"
+ 	"  arguments:\n"
+ 	"   PART - [0|1]\n"
+ 	"       : 0 - first boot partition, 1 - second boot partition\n"
+ 	"         if not assigned, write protect all boot partitions\n"
++#endif
+ #if CONFIG_IS_ENABLED(MMC_HW_PARTITIONING)
+ 	"mmc hwpartition <USER> <GP> <MODE> - does hardware partitioning\n"
+ 	"  arguments (sizes in 512-byte blocks):\n"

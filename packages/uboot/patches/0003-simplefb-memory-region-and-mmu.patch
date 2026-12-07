@@ -1,0 +1,62 @@
+diff --git a/drivers/video/simplefb.c b/drivers/video/simplefb.c
+index 8d0772d..061d552 100644
+--- a/drivers/video/simplefb.c
++++ b/drivers/video/simplefb.c
+@@ -9,6 +9,8 @@
+ #include <log.h>
+ #include <video.h>
+ #include <asm/global_data.h>
++#include <asm/system.h>
++#include <linux/sizes.h>
+ 
+ static int simple_video_probe(struct udevice *dev)
+ {
+@@ -19,9 +21,15 @@ static int simple_video_probe(struct udevice *dev)
+ 	int ret;
+ 	fdt_addr_t base;
+ 	fdt_size_t size;
+-	u32 width, height, stride, rot;
++	u32 width, height, stride;
++	struct ofnode_phandle_args args;
++
++	ret = dev_read_phandle_with_args(dev, "memory-region", NULL, 0, 0, &args);
++	if (ret)
++		base = dev_read_addr_size(dev, &size);
++	else
++		base = ofnode_get_addr_size(args.node, "reg", &size);
+ 
+-	base = dev_read_addr_size(dev, &size);
+ 	if (base == FDT_ADDR_T_NONE) {
+ 		debug("%s: Failed to decode memory region\n", __func__);
+ 		return -EINVAL;
+@@ -37,6 +45,13 @@ static int simple_video_probe(struct udevice *dev)
+ 	plat->base = base;
+ 	plat->size = size;
+ 
++#ifdef CONFIG_ARM64
++	/* The framebuffer buffer might not be mapped on some devices */
++	if (plat->base % SZ_4K)
++		log_warning("Framebuffer base %lx is not 4k aligned!\n", plat->base);
++	mmu_map_region((phys_addr_t)plat->base, (phys_addr_t)ALIGN(plat->size, SZ_4K), false);
++#endif
++
+ 	video_set_flush_dcache(dev, true);
+ 
+ 	debug("%s: Query resolution...\n", __func__);
+@@ -47,14 +62,13 @@ static int simple_video_probe(struct udevice *dev)
+ 		log_err("%s: invalid width or height: %d\n", __func__, ret);
+ 		return ret ?: -EINVAL;
+ 	}
+-	ofnode_read_u32(node, "rot", &rot);
+-	uc_priv->rot = rot;
++	uc_priv->rot = ofnode_read_u32_default(node, "rot", 0);
+ 	uc_priv->xsize = width;
+ 	uc_priv->ysize = height;
+ 
+ 	/* Optional - in most cases, auto-calculation works */
+ 	ret = ofnode_read_u32(node, "stride", &stride);
+-	if (!ret || stride)
++	if (!ret)
+ 		uc_priv->line_length = stride;
+ 
+ 	format = ofnode_read_string(node, "format");

@@ -1,0 +1,22 @@
+Subject: [PATCH] spmi: msm: encode a single byte for register transactions
+
+The arbiter's byte count is length minus one. spmi_reg_read and
+spmi_reg_write transfer one byte. Encoding 1 requests a second byte;
+for writes this is the zero upper byte of WDATA, at the next address.
+
+--- a/drivers/spmi/spmi-msm.c
++++ b/drivers/spmi/spmi-msm.c
+@@ -96,10 +96,11 @@
+ static u32 pmic_arb_fmt_cmd_v1(u8 opc, u8 sid, u8 pid, u8 off)
+ {
+-	return (opc << 27) | (sid << 20) | (pid << 12) | (off << 4) | 1;
++	/* Bits [2:0] encode length minus one: zero for a register access. */
++	return (opc << 27) | (sid << 20) | (pid << 12) | (off << 4);
+ }
+ 
+ static u32 pmic_arb_fmt_cmd_v2(u8 opc, u8 off)
+ {
+-	return (opc << 27) | (off << 4) | 1;
++	return (opc << 27) | (off << 4);
+ }
+ 

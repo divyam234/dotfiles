@@ -1,0 +1,77 @@
+Subject: [PATCH] spmi: msm: use the single-byte write opcode and time out
+
+The long write opcode waits for a continuation byte, so a one byte
+register write never sets STATUS and the poll loop spins forever.
+Use the extended write opcode and bound the write status poll.
+
+--- a/drivers/spmi/spmi-msm.c
++++ b/drivers/spmi/spmi-msm.c
+@@ -48,7 +48,10 @@
+ #define SPMI_CMD_ADDR_OFFSET_SHIFT 4
+ #define SPMI_CMD_BYTE_CNT_SHIFT 0
+ 
+-#define SPMI_CMD_EXT_REG_WRITE_LONG 0x00
++/* Arbiter operation codes. EXT_WRITEL (0) is the long form and needs a
++ * continuation byte, so a single register write must use EXT_WRITE.
++ */
++#define SPMI_CMD_EXT_REG_WRITE 0x02
+ #define SPMI_CMD_EXT_REG_READ_LONG 0x01
+ 
+ #define SPMI_STATUS_DONE 0x1
+@@ -111,6 +114,7 @@
+ 	unsigned channel;
+ 	unsigned int ch_offset;
+ 	uint32_t reg = 0;
++	int i;
+ 
+ 	if (usid >= SPMI_MAX_SLAVES)
+ 		return -EIO;
+@@ -129,26 +133,26 @@
+ 	case V1:
+ 		ch_offset = SPMI_CH_OFFSET(channel);
+ 
+-		reg = pmic_arb_fmt_cmd_v1(SPMI_CMD_EXT_REG_WRITE_LONG,
++		reg = pmic_arb_fmt_cmd_v1(SPMI_CMD_EXT_REG_WRITE,
+ 					  usid, pid, off);
+ 		break;
+ 
+ 	case V2:
+ 		ch_offset = SPMI_CH_OFFSET(channel);
+ 
+-		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE_LONG, off);
++		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE, off);
+ 		break;
+ 
+ 	case V5:
+ 		ch_offset = SPMI_V5_RW_CH_OFFSET(channel);
+ 
+-		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE_LONG, off);
++		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE, off);
+ 		break;
+ 
+ 	case V7:
+ 		ch_offset = SPMI_V7_RW_CH_OFFSET(channel);
+ 
+-		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE_LONG, off);
++		reg = pmic_arb_fmt_cmd_v2(SPMI_CMD_EXT_REG_WRITE, off);
+ 		break;
+ 	}
+ 
+@@ -161,11 +165,15 @@
+ 	/* Send write command */
+ 	writel(reg, priv->spmi_chnls + ch_offset + SPMI_REG_CMD0);
+ 
+-	/* Wait till CMD DONE status */
++	/* Wait till CMD DONE status, but never spin forever. */
+ 	reg = 0;
+-	while (!reg) {
++	for (i = 0; i < 1000000 && !reg; i++)
+ 		reg = readl(priv->spmi_chnls + ch_offset +
+ 			    SPMI_REG_STATUS);
++
++	if (!reg) {
++		printf("SPMI write timeout.\n");
++		return -ETIMEDOUT;
+ 	}
+ 
+ 	if (reg ^ SPMI_STATUS_DONE) {

@@ -1,0 +1,25 @@
+Subject: [PATCH] arm64: dts: qcom: sm8250-oneplus-common: match this handset's board-id
+
+The OnePlus 9R (lemonades) reports qcom,board-id <0x10008 0x0>: subtype 1
+with board id 8 (QCOM_BOARD_ID_MTP). The upstream list only declares subtype
+0 (0x8), so ABL cannot match the boot image's DTB against the device and
+returns to the bootloader instead of starting Linux.
+
+Keep the upstream entry and add the value this device actually reports.
+
+---
+ arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
+@@ -42,6 +42,8 @@ delete-node/ &cdsp_secure_heap;
+ 	qcom,msm-id = <QCOM_ID_SM8250 0x10000>,
+ 		      <QCOM_ID_SM8250 0x20001>;
+ 	qcom,board-id = <QCOM_BOARD_ID_MTP 0x0>,
++			/* This handset reports subtype 1 | board id 8. */
++			<0x10008 0x0>,
+ 			<0x0 0x0>;
+ 
+ 	aliases {

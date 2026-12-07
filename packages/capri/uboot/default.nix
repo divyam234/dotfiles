@@ -1,49 +1,25 @@
 {
   android-tools,
-  bison,
-  buildUBoot,
+  callPackage,
   cpio,
   dtc,
-  fetchFromGitHub,
-  flex,
-  gnutls,
   gzip,
-  openssl,
   runCommand,
-  xxd,
 }:
 let
-  source = fetchFromGitHub {
-    owner = "u-boot";
-    repo = "u-boot";
-    rev = "ece349ade2973e220f524ce59e59711cc919263f";
-    hash = "sha256-MJf4+MifD7Bzb2Fz11lIgFOaiAPgSbFnbM0Q3k5xWwQ=";
-  };
-
-  uboot = buildUBoot {
-    version = "2026.07";
-    src = source;
-    defconfig = "qcom_defconfig";
-    nativeBuildInputs = [
-      bison
-      flex
-      gnutls
-      openssl
-      xxd
-    ];
+  uboot = (callPackage ../../uboot { }).mkUBoot {
     extraPatches = [
-      ../patches/0001-uboot-motorola-capri-upstream-v2026.07.patch
-      ../patches/0002-uboot-bootflow-explicit-partition.patch
-      ../patches/0003-uboot-capri-volume-up.patch
-      ../patches/0004-uboot-capri-bootloader-command.patch
-      ../patches/0005-uboot-pm6125-gpio-bias.patch
-      ../patches/0006-uboot-capri-generation-menu.patch
-      ../patches/0007-uboot-capri-menu-return.patch
+      # Capri only.
+      ../patches/0001-capri-board.patch
+      ../patches/0003-uboot-capri-bootloader-command.patch
+      ../patches/0004-uboot-pm6125-gpio-bias.patch
     ];
     preConfigure = ''
       cp ${./default.env} board/qualcomm/motorola-capri.env
+      cp ${./capri.config} board/qualcomm/motorola-capri.config
+      cp ${./capri.dts} dts/upstream/src/arm64/qcom/sm4250-motorola-capri-power.dts
       cp ${./capri-bootloader.c} arch/arm/mach-snapdragon/capri-bootloader.c
-      cp ${./capri-generation-menu.h} boot/capri-generation-menu.h
+      cp ${../../uboot/phone-generation-menu.h} boot/phone-generation-menu.h
     '';
     postConfigure = ''
       make motorola-capri.config
@@ -92,17 +68,6 @@ let
       EOF
       make olddefconfig
     '';
-    buildFlags = [
-      "u-boot.bin"
-      "u-boot.dtb"
-      "binary_size_check"
-      "init_sp_bss_offset_check"
-    ];
-    filesToInstall = [
-      "u-boot.bin"
-      "u-boot.dtb"
-      ".config"
-    ];
   };
 
   bootImage =

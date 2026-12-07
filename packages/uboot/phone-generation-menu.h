@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * Button-driven extlinux picker for Capri's framebuffer console.
+ * Button-driven extlinux generation picker for the framebuffer console.
  * Uses the same key decoder as bootmenu (button-kbd: Up/Down/Enter).
  * NULL means Back/cancel, never "try other generations".
  */
-static struct pxe_label *capri_generation_menu(struct pxe_menu *cfg)
+static struct pxe_label *phone_generation_menu(struct pxe_menu *cfg)
 {
 	struct bootmenu_data menu = { 0 };
 	struct cli_ch_state cch;
