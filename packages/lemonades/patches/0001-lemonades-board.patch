@@ -4,7 +4,7 @@
 +config ONEPLUS_LEMONADES
 +	bool "OnePlus 9R (lemonades)"
 +	select QCOM_ABL_MEMORY_HANDOFF
-+	select QCOM_PHONE_MENU
++	select BLK
 +	help
 +	  Keep the boot image DTB on the live ABL control tree and stop the
 +	  firmware APSS watchdog before booting NixOS from the internal UFS.

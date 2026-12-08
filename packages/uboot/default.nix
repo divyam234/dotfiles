@@ -51,15 +51,17 @@ let
     CONFIG_BUTTON_REMAP_PHONE_KEYS=y
     CONFIG_CMD_PART=y
     CONFIG_CMD_FS_GENERIC=y
-    CONFIG_USB_GADGET_DOWNLOAD=y
-    CONFIG_USB_FUNCTION_ACM=y
-    CONFIG_USB_GADGET_VENDOR_NUM=0x0525
-    CONFIG_USB_GADGET_PRODUCT_NUM=0xa4a7
     # CONFIG_MSM_SERIAL is not set
     # CONFIG_MSM_GENI_SERIAL is not set
     # CONFIG_CMD_UFS is not set
     # CONFIG_CMD_USB is not set
     # CONFIG_USB_XHCI_HCD is not set
+  '';
+  usbSerialConfig = ''
+    CONFIG_USB_GADGET_DOWNLOAD=y
+    CONFIG_USB_FUNCTION_ACM=y
+    CONFIG_USB_GADGET_VENDOR_NUM=0x0525
+    CONFIG_USB_GADGET_PRODUCT_NUM=0xa4a7
   '';
   bootPolicy = ''
     CONFIG_BOOTSTD=y
@@ -87,12 +89,8 @@ let
     # CONFIG_CMD_BOOTEFI is not set
   '';
   commonEnvironment = ''
-    bootdelay=-2
-    bootmenu_delay=6
-    bootcmd=bootmenu 6
     menucmd=bootmenu -1
     bootmeths=extlinux
-    bootmenu_1=Enable USB serial console=run serial_gadget
     button_cmd_0_name=Volume Down
     button_cmd_0=run menucmd
   '';
@@ -108,7 +106,8 @@ in
       boardEnvironment,
       consoleInput,
       consoleOutput,
-      menuTitle,
+      prebootCommand,
+      usbSerial ? true,
       acmStartCommand ? "",
       lateBootPolicy ? false,
       preConfigure ? "",
@@ -141,7 +140,11 @@ in
       preConfigure = ''
         cp ${./phone-generation-menu.h} boot/phone-generation-menu.h
         cat ${
-          builtins.toFile "phone.config" (commonConfig + lib.optionalString (!lateBootPolicy) bootPolicy)
+          builtins.toFile "phone.config" (
+            commonConfig
+            + lib.optionalString usbSerial usbSerialConfig
+            + lib.optionalString (!lateBootPolicy) bootPolicy
+          )
         } ${boardConfig} > board/qualcomm/${boardName}.config
         cat ${
           builtins.toFile "phone.env" (
@@ -150,7 +153,10 @@ in
               stdin=${consoleInput}
               stdout=${consoleOutput}
               stderr=${consoleOutput}
-              preboot=echo ${menuTitle}; echo Volume Up/Down to navigate - Power to select; echo Default NixOS boot in 6 seconds - press a key to stop
+              preboot=${prebootCommand}
+            ''
+            + lib.optionalString usbSerial ''
+              bootmenu_1=Enable USB serial console=run serial_gadget
               serial_gadget=echo Open the USB serial port on the host; ${acmStartCommand}setenv stdin ${consoleInput},usbacm && setenv stdout ${consoleOutput},usbacm && setenv stderr ${consoleOutput},usbacm && echo USB serial console enabled
             ''
           )
@@ -182,6 +188,7 @@ in
     {
       name,
       uboot,
+      phoneMenu ? true,
       requiredOptions ? [ ],
       forbiddenOptions ? [ ],
       environmentEntries ? [ ],
@@ -202,11 +209,11 @@ in
       }
       ''
         set -euo pipefail
-        for option in ARM64 OF_SEPARATE OF_BOARD SAVE_PREV_BL_FDT_ADDR QCOM_ABL_MEMORY_HANDOFF QCOM_PHONE_MENU OF_BOARD_SETUP \
+        for option in ARM64 OF_SEPARATE OF_BOARD SAVE_PREV_BL_FDT_ADDR QCOM_ABL_MEMORY_HANDOFF OF_BOARD_SETUP \
           BOOTSTD BOOTMETH_EXTLINUX CMD_BOOTFLOW CMD_BOOTFLOW_FULL \
           CMD_BOOTMENU CMD_BOOTI BUTTON_GPIO BUTTON_KEYBOARD \
           FS_EXT4 CMD_EXT4 PARTITION_UUIDS ENV_IS_NOWHERE \
-          ${lib.escapeShellArgs requiredOptions}; do
+          ${lib.optionalString phoneMenu "QCOM_PHONE_MENU"} ${lib.escapeShellArgs requiredOptions}; do
           grep -qx "CONFIG_''${option}=y" ${uboot}/.config
         done
         for option in MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV CMD_WRITE CMD_SCSI \
@@ -220,8 +227,7 @@ in
           echo "U-Boot must not persist its environment to storage" >&2
           exit 1
         fi
-        for entry in 'bootdelay=-2' 'bootmenu_delay=6' 'bootcmd=bootmenu 6' \
-          'menucmd=bootmenu -1' ${lib.escapeShellArgs environmentEntries}; do
+        for entry in 'menucmd=bootmenu -1' ${lib.escapeShellArgs environmentEntries}; do
           grep -aFq "$entry" ${uboot}/u-boot.bin
         done
         ${boardChecks}

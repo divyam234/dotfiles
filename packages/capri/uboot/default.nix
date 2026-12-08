@@ -6,7 +6,7 @@ let
     boardEnvironment = ./default.env;
     consoleInput = "serial,button-kbd";
     consoleOutput = "serial,vidconsole";
-    menuTitle = "Motorola Capri Power - diagnostics and recovery";
+    prebootCommand = "echo Motorola Capri Power - diagnostics and recovery; echo Volume Up/Down to navigate - Power to select; echo Default NixOS boot in 6 seconds - press a key to stop";
     acmStartCommand = "setenv stdin usbacm && ";
     lateBootPolicy = true;
     extraPatches = [
@@ -64,6 +64,11 @@ let
       "USB_FUNCTION_MASS_STORAGE"
       "ENV_IS_IN_MMC"
       "OF_OMIT_DTB"
+    ];
+    environmentEntries = [
+      "bootdelay=-2"
+      "bootmenu_delay=6"
+      "bootcmd=bootmenu 6"
     ];
     boardChecks = ''
       test "$(fdtget -t x ${uboot}/u-boot.dtb / qcom,board-id)" = "500 b200"

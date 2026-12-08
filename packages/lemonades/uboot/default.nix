@@ -4,9 +4,10 @@ let
     boardName = "lemonades";
     boardConfig = ./lemonades.config;
     boardEnvironment = ./default.env;
-    consoleInput = "button-kbd";
-    consoleOutput = "vidconsole";
-    menuTitle = "OnePlus 9R - NixOS";
+    consoleInput = "serial,button-kbd";
+    consoleOutput = "serial,vidconsole";
+    prebootCommand = "echo OnePlus 9R - NixOS; echo Read-only UFS boot; echo Volume Up/Down to navigate - Power to select; echo Default NixOS boot in 6 seconds - press a key to stop";
+    usbSerial = false;
     extraPatches = [
       # Found while bringing up lemonades; kept per device.
       ../patches/0001-lemonades-board.patch
@@ -16,6 +17,7 @@ let
       ../patches/0005-spmi-single-byte-count.patch
       ../patches/0006-spmi-msm-write-opcode.patch
       ../patches/0007-button-keyboard-press-release.patch
+      ../patches/0008-lemonades-low-ddr-relocation.patch
     ];
     preConfigure = ''
       cp ${./lemonades-board.c} arch/arm/mach-snapdragon/lemonades-board.c
@@ -40,15 +42,23 @@ let
       "UFS"
       "UFS_QCOM"
       "PHY_QCOM_QMP_UFS"
+      "IOMMU"
+      "QCOM_HYP_SMMU"
       "BUTTON_REMAP_PHONE_KEYS"
-      "USB"
-      "USB_GADGET_DOWNLOAD"
-      "USB_FUNCTION_ACM"
       "SYSRESET_QCOM_PSHOLD"
       "PANIC_HANG"
     ];
     forbiddenOptions = [
       "MMC"
+      "FASTBOOT"
+      "CMD_FASTBOOT"
+      "USB_FUNCTION_FASTBOOT"
+      "USB_FUNCTION_MASS_STORAGE"
+      "USB"
+      "USB_GADGET"
+      "USB_GADGET_DOWNLOAD"
+      "USB_FUNCTION_ACM"
+      "USB_DWC3_GADGET"
       "CMD_EXT4_WRITE"
       "CMD_GPT"
       "CMD_UFS"
@@ -57,17 +67,28 @@ let
       "CMD_USB_MASS_STORAGE"
     ];
     environmentEntries = [
+      "bootdelay=-2"
+      "bootmenu_delay=6"
+      "bootcmd=bootmenu 6"
+      "phone_boot_buffers_ok=no"
       "boot_targets=scsi"
       "bootmeths=extlinux"
-      "bootmenu_0=Boot NixOS generations=bootflow scan -lb scsi0:0x18"
-      "bootmenu_1=Enable USB serial console=run serial_gadget"
-      "serial_gadget=echo Open the USB serial port on the host"
+      "bootmenu_0=Boot NixOS generations=if test"
+      "bootmenu_1=Board and RAM information=bdinfo; pause"
+      "bootmenu_2=Restart phone=reset"
     ];
     boardChecks = ''
+      if grep -q '^CONFIG_FASTBOOT_BUF_SIZE=' ${uboot}/.config; then
+        echo "Unexpected fastboot buffer allocation" >&2
+        exit 1
+      fi
       test "$(fdtget -t s ${uboot}/u-boot.dtb / compatible)" = "oneplus,lemonades qcom,sm8250"
       test "$(fdtget -t x ${uboot}/u-boot.dtb / qcom,board-id)" = "10008 0"
       test "$(fdtget -t x ${uboot}/u-boot.dtb /reserved-memory/memory@80b00000 reg)" = "0 80b00000 0 cd00000"
       test "$(fdtget -t s ${uboot}/u-boot.dtb /soc@0/ufshc@1d84000 status)" = "okay"
+      test "$(fdtget -t s ${uboot}/u-boot.dtb /soc@0/iommu@15000000 status)" = "okay"
+      smmu=$(fdtget -t x ${uboot}/u-boot.dtb /soc@0/iommu@15000000 phandle)
+      test "$(fdtget -t x ${uboot}/u-boot.dtb /soc@0/ufshc@1d84000 iommus)" = "$smmu e0 0 $smmu 4e0 0"
       grep -aqF 'APSS watchdog' ${uboot}/u-boot.bin
     '';
     # ABL expects its matching vendor DTB set and no OS patch level.

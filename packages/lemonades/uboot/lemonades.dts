@@ -12,10 +12,6 @@
 	qcom,board-id = <0x10008 0>;
 	u-boot,abl-compatible = "qcom,kona-mtp";
 
-	aliases {
-		usb0 = &usb_1_dwc3;
-	};
-
 	restart@c264000 {
 		compatible = "qcom,pshold";
 		reg = <0 0x0c264000 0 4>;
@@ -60,7 +56,8 @@
 /* The ABL handoff supplies live ranges, including the firmware carveouts. */
 &removed_mem { reg = <0 0x80b00000 0 0x0cd00000>; };
 &{/smem} { status = "disabled"; };
-&apps_smmu { status = "disabled"; };
+/* UFS references the firmware-initialized SMMU for DMA. */
+&apps_smmu { status = "okay"; };
 &tlmm { status = "disabled"; };
 &pm8150_gpios {
 	/* GPIO2, 4, 5 and 8 are disallowed in the LE2101 firmware DT. */
@@ -81,49 +78,5 @@
 &ufs_mem_hc { status = "okay"; };
 &ufs_mem_phy { status = "okay"; };
 
-&usb_1 {
-	/* USB2-only console: the HS PHY supplies the pipe clock. */
-	qcom,select-utmi-as-pipe-clk;
-	status = "okay";
-};
-&usb_1_hsphy {
-	status = "okay";
-	vdda-pll-supply = <&usb_ldo5>;
-	vdda18-supply = <&usb_ldo12>;
-	vdda33-supply = <&usb_ldo2>;
-	qcom,param-override-seq = <0x66 0x6c 0x2d 0x70 0x1c 0x74 0x00 0x78>;
-};
-
-&apps_rsc {
-	regulators-0 {
-		compatible = "qcom,pm8150-rpmh-regulators";
-		qcom,pmic-id = "a";
-
-		usb_ldo2: ldo2 {
-			regulator-name = "pm8150_l2";
-			regulator-min-microvolt = <3072000>;
-			regulator-max-microvolt = <3072000>;
-		};
-
-		usb_ldo5: ldo5 {
-			regulator-name = "pm8150_l5";
-			regulator-min-microvolt = <880000>;
-			regulator-max-microvolt = <880000>;
-		};
-
-		usb_ldo12: ldo12 {
-			regulator-name = "pm8150_l12";
-			regulator-min-microvolt = <1800000>;
-			regulator-max-microvolt = <1800000>;
-		};
-	};
-};
-&usb_1_qmpphy { status = "disabled"; };
-
-&usb_1_dwc3 {
-	dr_mode = "peripheral";
-	maximum-speed = "high-speed";
-	phys = <&usb_1_hsphy>;
-	phy-names = "usb2-phy";
-	/delete-property/ iommus;
-};
+/* USB is unused by the bootloader; Linux uses its own device tree. */
+&usb_1 { status = "disabled"; };

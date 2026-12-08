@@ -2,20 +2,22 @@ Subject: [PATCH] qcom: protect phone storage and preserve ABL boot metadata
 
 --- a/drivers/block/blk-uclass.c
 +++ b/drivers/block/blk-uclass.c
-@@ -474,6 +474,8 @@
+@@ -474,6 +474,9 @@
  	const struct blk_ops *ops = blk_get_ops(dev);
  	long blks_written;
  
-+	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU) ||
++	    IS_ENABLED(CONFIG_ONEPLUS_LEMONADES))
 +		return -EROFS;
  	if (!ops->write)
  		return -ENOSYS;
  
-@@ -506,6 +508,8 @@
+@@ -506,6 +509,9 @@
  	struct blk_desc *desc = dev_get_uclass_plat(dev);
  	const struct blk_ops *ops = blk_get_ops(dev);
  
-+	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU) ||
++	    IS_ENABLED(CONFIG_ONEPLUS_LEMONADES))
 +		return -EROFS;
  	if (!ops->erase)
  		return -ENOSYS;
@@ -95,24 +97,27 @@ Subject: [PATCH] qcom: protect phone storage and preserve ABL boot metadata
  		printf("SPMI read failure.\n");
 --- a/arch/arm/mach-snapdragon/board.c
 +++ b/arch/arm/mach-snapdragon/board.c
-@@ -536,6 +536,8 @@
+@@ -536,6 +536,9 @@
  	phys_addr_t addr;
  	struct fdt_header *fdt_blob = (struct fdt_header *)gd->fdt_blob;
  
-+	qcom_late_init();
++	if (!IS_ENABLED(CONFIG_ONEPLUS_LEMONADES))
++		qcom_late_init();
 +
  	/* We need to be fairly conservative here as we support boards with just 1G of TOTAL RAM */
  	status |= !lmb_alloc(SZ_128M, &addr) ?
  		env_set_hex("loadaddr", addr) : 1;
-@@ -570,19 +572,21 @@
+@@ -570,19 +573,25 @@
  			env_set_hex("fdtoverlay_addr_r", addr) : 1;
  	}
  
 -	if (status || fdt_status)
 +	if (status || fdt_status) {
-+		if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++		if (!IS_ENABLED(CONFIG_ONEPLUS_LEMONADES) && IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
 +			panic("Cannot allocate safe phone boot buffers\n");
  		log_warning("%s: Failed to set run time variables\n", __func__);
++	} else if (IS_ENABLED(CONFIG_ONEPLUS_LEMONADES)) {
++		env_set("phone_boot_buffers_ok", "yes");
 +	}
  
  	/* By default copy U-Boots FDT, it will be used as a fallback */
@@ -126,6 +131,8 @@ Subject: [PATCH] qcom: protect phone storage and preserve ABL boot metadata
  
  	configure_env();
 -	qcom_late_init();
++	if (IS_ENABLED(CONFIG_ONEPLUS_LEMONADES))
++		qcom_late_init();
  
  	qcom_show_boot_source();
  	/* Configure the dfu_string for capsule updates */

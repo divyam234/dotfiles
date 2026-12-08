@@ -98,7 +98,7 @@ new file mode 100644
 index 0000000..f113ced
 --- /dev/null
 +++ b/arch/arm/mach-snapdragon/qcom-abl-memory.c
-@@ -0,0 +1,576 @@
+@@ -0,0 +1,595 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +/* Merge runtime ABL memory and reservations into an upstream driver DT. */
 +#include <asm/armv8/mmu.h>
@@ -341,12 +341,31 @@ index 0000000..f113ced
 +	parent = fdt_path_offset(dst, "/reserved-memory");
 +	if (parent >= 0) {
 +		/* Any remaining reference is a control-DT integration error. */
-+		int dev = -1, plen, j, target;
++		int dev = -1, depth = -1, disabled_depth = -1;
++		int plen, j, target, status_len;
 +		const fdt32_t *refs;
++		const char *status;
 +
-+		while ((dev = fdt_next_node(dst, dev, NULL)) >= 0) {
-+			if (!enabled(dst, dev))
++		/* Walk ancestors once instead of rescanning the root for
++		 * every node. The validated tree is immutable during this
++		 * scan. As in enabled(), ignore the root's status.
++		 */
++		while ((dev = fdt_next_node(dst, dev, &depth)) >= 0 &&
++		       depth >= 0) {
++			if (disabled_depth >= 0) {
++				if (depth > disabled_depth)
++					continue;
++				disabled_depth = -1;
++			}
++			status = depth ? fdt_getprop(dst, dev, "status", &status_len) : NULL;
++			if (status &&
++			    !((status_len == sizeof("okay") &&
++			       !memcmp(status, "okay", status_len)) ||
++			      (status_len == sizeof("ok") &&
++			       !memcmp(status, "ok", status_len)))) {
++				disabled_depth = depth;
 +				continue;
++			}
 +			refs = fdt_getprop(dst, dev, "memory-region", &plen);
 +			if (!refs)
 +				continue;
