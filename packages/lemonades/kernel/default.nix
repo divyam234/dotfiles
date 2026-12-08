@@ -35,6 +35,18 @@ let
         name = "lemonades-bluetooth-address";
         patch = ./patches/local/0003-lemonades-bluetooth-address.patch;
       }
+      {
+        name = "lemonades-cpu7-opp";
+        patch = ./patches/local/0004-lemonades-cpu7-opp.patch;
+      }
+      {
+        name = "lemonades-defer-dsp-autoboot";
+        patch = ./patches/local/0005-lemonades-defer-dsp-autoboot.patch;
+      }
+      {
+        name = "qdsp6-handle-rejected-lpass-vote";
+        patch = ./patches/local/0006-qdsp6-handle-rejected-lpass-vote.patch;
+      }
     ];
 
   # System-wide options shared with the other Qualcomm handsets.
@@ -69,9 +81,10 @@ let
     PRINTK = yes;
     TTY = yes;
 
-    # Keep the build free of optional firmware/signing dependencies
-    DEBUG_INFO_NONE = yes;
-    DEBUG_INFO_BTF = no;
+    # BTF is required by systemd BPF filesystem restrictions.
+    DEBUG_INFO_NONE = no;
+    DEBUG_INFO_DWARF5 = yes;
+    DEBUG_INFO_BTF = yes;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
 
   };
@@ -247,6 +260,8 @@ let
 
     # Storage / compression / security
     BLK_DEV_DM = yes;
+    EXT4_FS_POSIX_ACL = yes;
+    EXT4_FS_SECURITY = yes;
     ZSTD_COMPRESS = yes;
     ZRAM_BACKEND_LZ4 = yes;
     SECURITY_LANDLOCK = yes;

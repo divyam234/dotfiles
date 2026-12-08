@@ -1,0 +1,26 @@
+Subject: [PATCH] ASoC: qdsp6: complete rejected LPASS clock votes
+
+When the DSP rejects AFE_CMD_REMOTE_LPASS_CORE_HW_VOTE_REQUEST it
+returns a basic error response rather than the dedicated vote response.
+Wake the waiter with the actual DSP error so it returns immediately
+instead of waiting for the three-second timeout. Do not treat the
+rejected vote as successful or change any clock requirements.
+
+--- a/sound/soc/qcom/qdsp6/q6afe.c
++++ b/sound/soc/qcom/qdsp6/q6afe.c
+@@ -1038,6 +1038,15 @@
+ 				wake_up(&afe->wait);
+ 			}
+ 			break;
++		case AFE_CMD_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
++			/* A rejected vote has no dedicated response packet. */
++			if (res->status) {
++				afe->result.status = res->status;
++				afe->result.opcode =
++					AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST;
++				wake_up(&afe->wait);
++			}
++			break;
+ 		case AFE_CMD_REMOTE_LPASS_CORE_HW_DEVOTE_REQUEST:
+ 			/*
+ 			 * The ADSP acknowledges the devote it issued itself;
