@@ -1,6 +1,14 @@
 { den, ... }:
 {
-  den.aspects.desktop = { user, ... }: {
+  den.aspects.desktop.includes = [
+    den.aspects.desktop-common
+    den.aspects.fluxdown
+    den.aspects.tusk
+    den.aspects.tern
+    den.aspects.sublime
+  ];
+
+  den.aspects.desktop-common = { user, ... }: {
     includes = [
       den.aspects.development
       den.aspects.audio
@@ -9,16 +17,12 @@
       den.aspects.desktop-apps
       den.aspects.gnome-apps
       den.aspects.brave
-      den.aspects.fluxdown
-      den.aspects.tusk
-      den.aspects.tern
       den.aspects.niri
       den.aspects.noctalia-greeter
       den.aspects.noctalia
       den.aspects.luciole
       den.aspects.ghostty
       den.aspects.zed
-      den.aspects.sublime
       den.aspects.nordvpn
     ];
 

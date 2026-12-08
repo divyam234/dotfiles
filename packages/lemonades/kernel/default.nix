@@ -26,6 +26,10 @@ let
         name = "lemonades-board-id";
         patch = ./patches/local/0001-arm64-dts-lemonades-board-id.patch;
       }
+      {
+        name = "lemonades-stock-firmware-paths";
+        patch = ./patches/local/0002-stock-firmware-paths.patch;
+      }
     ];
 
   # System-wide options shared with the other Qualcomm handsets.

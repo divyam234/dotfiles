@@ -4,25 +4,29 @@
     homeManager =
       { lib, pkgs, ... }:
       {
-        home.packages = with pkgs; [
-          baobab
-          gnome-disk-utility
-          gparted
-          localsend
-          mission-center
-          pavucontrol
-          pdfcraft
-          wl-clipboard
-          brightnessctl
-          playerctl
-          telegram-desktop
-          hakone
-          obs-studio
-          sonora
-          probe
-          ddcutil
-          upower
-        ];
+        home.packages =
+          with pkgs;
+          [
+            baobab
+            gnome-disk-utility
+            gparted
+            localsend
+            mission-center
+            pavucontrol
+            pdfcraft
+            wl-clipboard
+            brightnessctl
+            playerctl
+            telegram-desktop
+            hakone
+            obs-studio
+            ddcutil
+            upower
+          ]
+          ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
+            sonora
+            probe
+          ];
 
         xdg.mimeApps = {
           enable = true;

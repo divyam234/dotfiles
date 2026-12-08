@@ -6,6 +6,11 @@ in
   den.schema.host = {
     options.greeter = lib.mkOption {
       type = lib.types.submodule {
+        options.session = lib.mkOption {
+          type = lib.types.str;
+          default = "niri";
+          description = "Default session in the greeter's session picker.";
+        };
         options.output.scale = lib.mkOption {
           type = lib.types.nullOr (lib.types.addCheck lib.types.float (value: value > 0.0));
           default = 1.25;
@@ -36,7 +41,7 @@ in
 
           extraArgs = [
             "--session"
-            "niri"
+            host.greeter.session
             "--user"
             user.userName
           ];
@@ -86,7 +91,7 @@ in
               layout = greeterLayout;
               scale = greeterScale;
             };
-            session.default = "niri";
+            session.default = host.greeter.session;
             user.default = user.userName;
           };
         };
