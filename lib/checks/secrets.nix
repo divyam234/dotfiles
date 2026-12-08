@@ -68,6 +68,7 @@ let
   ];
   expectedNetcupHome = [
     "camofox/api_key"
+    "codeforge/token"
     "github/token"
     "openai/api_key"
     "opencode/server_password"

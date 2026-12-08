@@ -29,6 +29,13 @@ assert builtins.elem "OPENCHAMBER_LAN_URL=https://ai.${domain}"
   userHome.systemd.user.services.openchamber.Service.Environment;
 assert builtins.hasAttr "opencode.env" userHome.sops.templates;
 assert builtins.hasAttr "opencode-server.env" userHome.sops.templates;
+assert !(builtins.hasAttr "codeforge" netcup.systemd.services);
+assert builtins.hasAttr "codeforge" userHome.systemd.user.services;
+assert !(userHome.systemd.user.services.codeforge.Service ? NoNewPrivileges);
+assert builtins.hasAttr "codeforge.env" userHome.sops.templates;
+assert
+  userHome.systemd.user.services.codeforge.Service.EnvironmentFile
+  == "${userHome.xdg.configHome}/codeforge/codeforge.env";
 assert !(builtins.hasAttr "imgresize" netcup.virtualisation.quadlet.containers);
 assert !(builtins.hasAttr "mtproxy" netcup.virtualisation.quadlet.containers);
 assert
@@ -64,6 +71,14 @@ assert
 assert builtins.elem 9377 netcup.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
 assert builtins.elem 9377 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
 assert lib.hasInfix "git.${domain}" caddyfile;
+assert lib.hasInfix "reverse_proxy host.containers.internal:18473" caddyfile;
+assert builtins.elem 18473 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
+assert builtins.elem {
+  name = "codeforge.${domain}";
+  proxied = true;
+  target = "public-ipv4";
+  type = "A";
+} dnsManifest.records;
 assert !(netcup.virtualisation.quadlet.containers ? gemini-fastapi);
 assert !(lib.hasInfix "gemini.${domain}" caddyfile);
 assert lib.hasInfix "vault.${domain}" caddyfile;
