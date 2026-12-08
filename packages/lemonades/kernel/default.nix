@@ -31,6 +31,10 @@ let
         name = "lemonades-stock-firmware-paths";
         patch = ./patches/local/0002-stock-firmware-paths.patch;
       }
+      {
+        name = "lemonades-bluetooth-address";
+        patch = ./patches/local/0003-lemonades-bluetooth-address.patch;
+      }
     ];
 
   # System-wide options shared with the other Qualcomm handsets.

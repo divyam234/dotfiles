@@ -16,3 +16,10 @@ lemonades/0015-power-supply-add-mps-mp2650-charge-limit-driver.patch
 lemonades/0016-bus-mhi-add-sdx55-sahara-and-efs-pipes.patch
 lemonades/0017-bus-mhi-pci_generic-add-sdx55m-modem-profile.patch
 lemonades/0018-pci-dwc-map-sm8250-pcie2-msi-in-iommu.patch
+
+# qcom-va-driver v1.2.0 (38b59e5ed90dc64520ac550f05f6230e48d9f441)
+iris-vaapi/0001-media-iris-support-decode-order-output-on-HFI-gen2.patch
+iris-vaapi/0002-media-iris-allow-larger-capture-buffer-pools-on-HFI-.patch
+iris-vaapi/0003-media-iris-Add-deblocking-filter-controls-for-HFI-ge.patch
+iris-vaapi/0004-media-iris-Preserve-timestamps-on-error-buffers.patch
+iris-vaapi/0005-media-iris-Recycle-decoder-buffers-for-non-display-p.patch
