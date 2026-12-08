@@ -33,6 +33,9 @@
           algorithm = "lz4";
         };
         hardware.graphics.enable = true;
+        hardware.graphics.extraPackages = [ pkgs.qcom-va-driver ];
+
+        # The driver installs an msm alias for libva auto-detection.
         environment.systemPackages = with pkgs; [
           libva-utils
           vulkan-tools
