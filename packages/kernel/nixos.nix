@@ -108,9 +108,18 @@ with lib.kernel;
   SCHED_AUTOGROUP = yes;
   CHECKPOINT_RESTORE = yes;
 
+  # Preserve script execution and normal preemption from the device defconfig.
+  BINFMT_SCRIPT = yes;
+  PREEMPT_DYNAMIC = yes;
+  RELR = yes;
+  # Allow deferred device probes to wait for loadable dependencies.
+  DRIVER_DEFERRED_PROBE_TIMEOUT = freeform "10";
+
   # Keep kernel security defaults and general-purpose cryptography.
   BPF_UNPRIV_DEFAULT_OFF = yes;
   RANDOMIZE_KSTACK_OFFSET = yes;
+  SLAB_BUCKETS = yes;
+  CHECK_WX = yes;
   CRYPTO_SHA1 = yes;
   CRYPTO_SHA512 = yes;
   CRYPTO_RNG = yes;
