@@ -11,12 +11,13 @@ Personal NixOS and Home Manager configurations, built with [Nix flakes](https://
 | [`homelab`](hosts/homelab/) | AMD A6-7310 with Radeon R4 graphics | `x86_64-linux` | Home server with attached storage and a Librespot audio receiver |
 | [`netcup`](hosts/netcup/) | ARM virtual machine | `aarch64-linux` | Service host with Caddy, PostgreSQL, Redis, backups, and a Tailscale exit node |
 | [`capri`](hosts/capri/) | Motorola Moto G10 Power (XT2127-4), Qualcomm SM4250 | `aarch64-linux` | Native NixOS phone configuration with a custom kernel/U-Boot, TelDrive, and a Tailscale exit node |
+| [`lemonades`](hosts/lemonades/) | OnePlus 9R, Qualcomm SM8250 | `aarch64-linux` | Native NixOS phone with Phosh, a custom kernel/U-Boot, and internal UFS storage |
 
-All five hosts integrate Home Manager for `bhunter`.
+All six hosts integrate Home Manager for `bhunter`.
 
 The workstations share a Niri desktop with Noctalia, selected GNOME apps, Ghostty, and development tools. Display layouts are declared per host: `laptop` disables its internal panel and configures two 1080p/75 Hz HDMI outputs; `ideapad` configures its internal panel and one HDMI output at 1080p/60 Hz.
 
-Capri has device-specific boot and firmware requirements; see its [hardware and bring-up notes](packages/capri/README.md) before building or installing it.
+Both phones run native NixOS with device-specific kernels and a [shared Qualcomm U-Boot implementation](packages/uboot/). Capri is configured as a headless server; Lemonades uses the Phosh mobile desktop. See their [Capri](packages/capri/) and [Lemonades](packages/lemonades/) device packages and host configurations for hardware and firmware requirements.
 
 ## Working with the configuration
 
@@ -40,9 +41,25 @@ just fmt                     # format Nix files
 just check                   # static checks, composition contracts, and host evaluations
 ```
 
-`just check` evaluates `laptop`, `ideapad`, `homelab`, and `netcup`; evaluate `capri` explicitly with `just eval capri`.
+`just check` evaluates `laptop`, `ideapad`, `homelab`, and `netcup`; evaluate the phones explicitly with `just eval capri` and `just eval lemonades`.
 
 To update pinned inputs, run `just update`, then evaluate and build the affected hosts before switching. These configurations contain machine-specific disks, networking, and user settings; review the target host before installing them elsewhere.
+
+## Native NixOS phones
+
+Capri boots from internal eMMC; Lemonades boots from internal UFS. Both use extlinux on the root filesystem, with a volume/power-button generation picker and up to five saved NixOS configurations. U-Boot preserves the firmware memory reservations and uses a read-only storage path. Lemonades keeps the UFS IOMMU enabled and does not enable USB host or gadget support in U-Boot.
+
+Build device-specific artifacts on an `aarch64-linux` builder:
+
+```bash
+nix build .#packages.aarch64-linux.capri-uboot-boot-image --out-link capri-boot
+nix build .#packages.aarch64-linux.lemonades-uboot-boot-image --out-link lemonades-boot
+nix build .#packages.aarch64-linux.lemonades-rootfs-image --out-link lemonades-rootfs
+```
+
+The boot image files are `capri-boot/boot-uboot-capri-v3.img` and `lemonades-boot/boot-uboot-lemonades.img`. Test the matching image with `fastboot boot` from the unlocked Android bootloader before flashing it permanently. Installing a native root filesystem over Android userdata destroys the existing contents; back up data and preserve the stock firmware partitions.
+
+Lemonades uses an ext4 root labeled `NIXOS_LEMONADES` on the former userdata partition. Its initrd mounts the active slot's modem, Bluetooth, and DSP firmware partitions read-only; the experimental SDX55M modem service is disabled by default. The Linux kernel uses its own device tree rather than the U-Boot control tree.
 
 ## Repository layout
 
