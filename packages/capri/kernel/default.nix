@@ -84,8 +84,6 @@ let
     POSIX_MQUEUE = yes;
     NO_HZ_IDLE = yes;
     HIGH_RES_TIMERS = yes;
-    IKCONFIG = yes;
-    IKCONFIG_PROC = yes;
     CGROUPS = yes;
     MEMCG = yes;
     CGROUP_SCHED = yes;
@@ -99,7 +97,6 @@ let
     EXPERT = yes;
     PM_DEBUG = yes;
     CPU_IDLE = yes;
-    CPU_IDLE_GOV_MENU = yes;
     CPU_IDLE_GOV_TEO = yes;
     ARM_PSCI_CPUIDLE = yes;
     CPU_FREQ = yes;
@@ -175,7 +172,6 @@ let
     TEE_QSEECOM = module;
     EXT4_FS_POSIX_ACL = yes;
     EXT4_FS_SECURITY = yes;
-    FANOTIFY = yes;
     TMPFS_POSIX_ACL = yes;
     NLS_ASCII = yes;
     SECURITY_NETWORK = yes;
@@ -188,7 +184,6 @@ let
     DEBUG_INFO_REDUCED = no;
     DEBUG_INFO_SPLIT = no;
     MAGIC_SYSRQ = yes;
-    DEBUG_FS = yes;
     COREDUMP = yes;
 
     # Other SoC clocks are not needed on SM4250.
@@ -212,17 +207,13 @@ let
 
     # Preserve the existing device policy while changing the base config.
     # Review security-related disables separately from this migration.
-    CROSS_MEMORY_ATTACH = no;
-    BPF_UNPRIV_DEFAULT_OFF = no;
     SCHED_CACHE = no;
-    TIME_NS = no;
     RD_BZIP2 = no;
     RD_LZMA = no;
     RD_XZ = no;
     RD_LZO = no;
     RD_LZ4 = no;
     INITRAMFS_PRESERVE_MTIME = no;
-    CACHESTAT_SYSCALL = no;
     AMPERE_ERRATUM_AC03_CPU_38 = no;
     AMPERE_ERRATUM_AC04_CPU_23 = no;
     ARM64_ERRATUM_826319 = no;
@@ -231,12 +222,7 @@ let
     ARM64_ERRATUM_819472 = no;
     ARM64_ERRATUM_832075 = no;
     ARM64_ERRATUM_843419 = no;
-    ARM64_ERRATUM_1024718 = no;
-    ARM64_ERRATUM_1165522 = no;
     ARM64_ERRATUM_1319367 = no;
-    ARM64_ERRATUM_1530923 = no;
-    ARM64_ERRATUM_1463225 = no;
-    ARM64_ERRATUM_1508412 = no;
     ARM64_ERRATUM_2051678 = no;
     ARM64_ERRATUM_2077057 = no;
     ARM64_ERRATUM_2658417 = no;
@@ -245,7 +231,6 @@ let
     ARM64_ERRATUM_2645198 = no;
     ARM64_ERRATUM_2966298 = no;
     ARM64_ERRATUM_3117295 = no;
-    ARM64_ERRATUM_3194386 = no;
     ARM64_ERRATUM_4311569 = no;
     ARM64_ERRATUM_4118414 = no;
     CAVIUM_ERRATUM_22375 = no;
@@ -265,14 +250,7 @@ let
     ROCKCHIP_ERRATUM_3568002 = no;
     ROCKCHIP_ERRATUM_3588001 = no;
     SOCIONEXT_SYNQUACER_PREITS = no;
-    UNMAP_KERNEL_AT_EL0 = no;
-    MITIGATE_SPECTRE_BRANCH_HISTORY = no;
-    ARM64_TAGGED_ADDR_ABI = no;
-    ARM64_HW_AFDBM = no;
     ARM64_RAS_EXTN = no;
-    ARM64_CNP = no;
-    ARM64_PTR_AUTH = no;
-    ARM64_AMU_EXTN = no;
     ARM64_TLB_RANGE = no;
     ARM64_BTI = no;
     ARM64_E0PD = no;
@@ -281,9 +259,6 @@ let
     ARM64_GCS = no;
     ARM64_SVE = no;
     SCHED_SMT = no;
-    SCHED_CLUSTER = no;
-    SCHED_MC = no;
-    RANDOMIZE_KSTACK_OFFSET = no;
     BLOCK_LEGACY_AUTOLOAD = no;
     BLK_DEV_MD = no;
     BLK_DEV_WRITE_MOUNTED = no;
@@ -391,8 +366,6 @@ let
     PINCTRL_X1E80100 = no;
     GPIO_SHARED_PROXY = no;
     POWER_SEQUENCING_QCOM_WCN = no;
-    POWER_SUPPLY_HWMON = no;
-    THERMAL_HWMON = no;
     WATCHDOG_HANDLE_BOOT_ENABLED = no;
     DRM_MSM_MDP4 = no;
     DRM_MSM_MDP5 = no;
@@ -573,7 +546,6 @@ let
     DNOTIFY = no;
     FUSE_PASSTHROUGH = no;
     OVERLAY_FS_REDIRECT_ALWAYS_FOLLOW = no;
-    PROC_PAGE_MONITOR = no;
     PSTORE_COMPRESS = no;
     NETWORK_FILESYSTEMS = no;
     CRC_OPTIMIZATIONS = no;
@@ -590,13 +562,6 @@ let
   kernel = buildPhoneLinux {
     pname = "linux-capri";
     inherit (source) version src modDirVersion;
-    # Nixpkgs' generic common config pulls in drivers for unrelated SoCs.
-    # Use explicit boot, systemd, filesystem and Capri settings instead.
-    enableCommonConfig = false;
-    # Do not auto-enable every optional hardware driver as a module.
-    # Keep explicitly selected Capri modules and their Kconfig dependencies.
-    autoModules = false;
-    ignoreConfigErrors = false;
     structuredExtraConfig = nixosCommon // qualcommCommon // deviceSettings // structuredExtraConfig;
     kernelPatches = [
       {

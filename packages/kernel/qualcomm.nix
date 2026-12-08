@@ -2,6 +2,60 @@
 { lib }:
 with lib.kernel;
 {
+  # Shared hardware buses, power domains and SoC infrastructure.
+  REGULATOR = yes;
+  NVMEM = yes;
+  IOMMU_SUPPORT = yes;
+  PINCTRL = yes;
+  GPIOLIB = yes;
+  DRM_MSM_DSI = yes;
+  DRM_MSM_DPU = yes;
+  PM_GENERIC_DOMAINS = yes;
+  MAILBOX = yes;
+  RPMSG = yes;
+  ARM_SMMU = yes;
+  QCOM_IOMMU = yes;
+  QCOM_SMP2P = yes;
+  QCOM_APCS_IPC = yes;
+  QCOM_IPCC = yes;
+  QCOM_GENI_SE = yes;
+  QCOM_BAM_DMA = yes;
+  QCOM_TSENS = yes;
+  QCOM_PDC = yes;
+  QCOM_SCM = yes;
+  MFD_QCOM_PM8008 = yes;
+  REGULATOR_QCOM_PM8008 = yes;
+
+  # CPU scheduling, cooling and idle policy for heterogeneous ARM cores.
+  SCHED_MC = yes;
+  SCHED_CLUSTER = yes;
+  ENERGY_MODEL = yes;
+  CPU_THERMAL = yes;
+  CPU_FREQ_THERMAL = yes;
+  CPU_FREQ_STAT = yes;
+  CPU_IDLE_GOV_MENU = yes;
+  HWMON = yes;
+  THERMAL_HWMON = yes;
+  POWER_SUPPLY_HWMON = yes;
+  QCOM_LMH = yes;
+
+  # ARMv8 CPU capabilities and applicable Cortex-A55/A76/A77 workarounds.
+  UNMAP_KERNEL_AT_EL0 = yes;
+  MITIGATE_SPECTRE_BRANCH_HISTORY = yes;
+  ARM64_TAGGED_ADDR_ABI = yes;
+  ARM64_HW_AFDBM = yes;
+  ARM64_CNP = yes;
+  ARM64_PTR_AUTH = yes;
+  ARM64_AMU_EXTN = yes;
+  ARM64_ERRATUM_1024718 = yes;
+  ARM64_ERRATUM_1165522 = yes;
+  ARM64_ERRATUM_1530923 = yes;
+  ARM64_ERRATUM_1463225 = yes;
+  ARM64_ERRATUM_1508412 = yes;
+  ARM64_ERRATUM_1418040 = yes;
+  ARM64_ERRATUM_3194386 = yes;
+  ARM64_ERRATUM_2441007 = yes;
+  ARM64_ERRATUM_1286807 = yes;
   # Exclude unrelated ARM64 SoCs and display drivers on both phones.
   ARCH_ACTIONS = no;
   ARCH_APPLE = no;

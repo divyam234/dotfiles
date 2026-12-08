@@ -83,6 +83,11 @@ in
 buildLinux (
   args
   // {
+    # Enable only the structured settings and their Kconfig dependencies.
+    defconfig = "allnoconfig";
+    enableCommonConfig = false;
+    autoModules = false;
+    ignoreConfigErrors = false;
     stdenv = configStdenv;
   }
 )

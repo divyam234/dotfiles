@@ -69,6 +69,24 @@ let
   settings = with lib.kernel; {
     # OnePlus 9R (lemonades / SM8250) mainline config
 
+    # PCIe-attached Wi-Fi/modem, Type-C PHY and virtual machine support.
+    PCI = yes;
+    PCI_MSI = yes;
+    PCIEPORTBUS = yes;
+    PCIE_QCOM = yes;
+    USB_ULPI_BUS = yes;
+    VIRTIO_MENU = yes;
+    VIRTIO = yes;
+    VHOST_MENU = yes;
+    VIRTUALIZATION = yes;
+    KVM = yes;
+    SCSI_UFS_CRYPTO = yes;
+    QCOM_INLINE_CRYPTO_ENGINE = yes;
+    RESET_QCOM_AOSS = yes;
+    REGULATOR_QCOM_SPMI = yes;
+    DRM_MSM_DSI_7NM_PHY = yes;
+    USB_CONFIGFS_F_FS = yes;
+
     # SM8250 SoC core: clocks, pinctrl, RPMh, SPMI, interconnects
     ARCH_QCOM = yes;
     ARM64_VA_BITS_48 = yes;
@@ -307,6 +325,7 @@ let
     ANDROID_BINDER_IPC_RUST = yes;
     PSI = yes;
     VETH = yes;
+    DMABUF_HEAPS = yes;
     DMABUF_HEAPS_SYSTEM = yes;
     DMABUF_HEAPS_CMA = yes;
 
@@ -350,7 +369,6 @@ let
     VSOCKETS = yes;
     VHOST_VSOCK = yes;
     VIRTIO_VSOCKETS = yes;
-    CHECKPOINT_RESTORE = yes;
     NET_CLS_CGROUP = yes;
     CGROUP_NET_PRIO = yes;
     PERSISTENT_KEYRINGS = yes;
@@ -375,9 +393,6 @@ buildPhoneLinux {
     ;
   kernelPatches = kernelPatches ++ (args.kernelPatches or [ ]);
   inherit modDirVersion;
-  enableCommonConfig = false;
-  autoModules = false;
-  ignoreConfigErrors = false;
   structuredExtraConfig =
     nixosCommon // qualcommCommon // baseSettings // settings // structuredExtraConfig;
   target = "Image";
