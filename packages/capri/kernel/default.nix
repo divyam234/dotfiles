@@ -63,7 +63,6 @@ let
     QCOM_TSENS = yes;
     POWER_RESET_MSM = yes;
     SYSCON_REBOOT_MODE = yes;
-    RTC_DRV_PM8XXX = yes;
 
     # Keep USB gadget support available before loading modules.
     PHY_QCOM_QUSB2 = yes;
@@ -85,8 +84,6 @@ let
     POSIX_MQUEUE = yes;
     NO_HZ_IDLE = yes;
     HIGH_RES_TIMERS = yes;
-    BPF_SYSCALL = yes;
-    BPF_LSM = yes;
     IKCONFIG = yes;
     IKCONFIG_PROC = yes;
     CGROUPS = yes;

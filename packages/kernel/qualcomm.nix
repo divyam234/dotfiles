@@ -74,6 +74,7 @@ with lib.kernel;
   REMOTEPROC = yes;
   RPMSG_QCOM_GLINK_SMEM = yes;
   RPMSG_QCOM_SMD = yes;
+  RTC_DRV_PM8XXX = yes;
   SND_SOC_QCOM = yes;
   SPMI = yes;
   TYPEC_QCOM_PMIC = yes;

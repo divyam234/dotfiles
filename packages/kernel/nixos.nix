@@ -60,6 +60,8 @@ with lib.kernel;
   # NixOS controls active LSMs via security.lsm; do not force AppArmor.
   SECURITY_LANDLOCK = yes;
   SECURITY_YAMA = yes;
+  BPF_SYSCALL = yes;
+  BPF_LSM = yes;
   HARDENED_USERCOPY = yes;
   FORTIFY_SOURCE = yes;
   SLAB_FREELIST_HARDENED = yes;
