@@ -4,6 +4,7 @@
   lib,
   stdenv,
   buildLinux,
+  buildPackages,
 }:
 args:
 let
@@ -80,7 +81,7 @@ let
     };
   };
 in
-buildLinux (
+(buildLinux (
   args
   // {
     # Enable only the structured settings and their Kconfig dependencies.
@@ -90,4 +91,37 @@ buildLinux (
     ignoreConfigErrors = false;
     stdenv = configStdenv;
   }
-)
+)).overrideAttrs
+  (old: {
+    # Kbuild uses the unwrapped compiler, so wrap its explicit CC rather than
+    # replacing stdenv. Keep Kconfig and host tools on their original toolchain.
+    nativeBuildInputs = old.nativeBuildInputs ++ [ buildPackages.ccache ];
+    makeFlags = map (
+      flag:
+      if lib.hasPrefix "CC=" flag then
+        "CC=${lib.getExe buildPackages.ccache} ${lib.removePrefix "CC=" flag}"
+      else
+        flag
+    ) old.makeFlags;
+
+    preConfigure = (old.preConfigure or "") + ''
+      export CCACHE_DIR=/var/cache/ccache
+      export CCACHE_CONFIGPATH=/dev/null
+      export CCACHE_MAXSIZE=5G
+      export CCACHE_UMASK=002
+      export CCACHE_COMPILERCHECK=content
+      export CCACHE_NAMESPACE="${stdenv.cc.cc}"
+      if [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ]; then
+        echo "Using persistent phone kernel ccache"
+      else
+        # Identical derivation on machines without a shared sandbox mount.
+        export CCACHE_DISABLE=1
+        echo "Phone kernel ccache unavailable; compiling normally"
+      fi
+    '';
+    postBuild = (old.postBuild or "") + ''
+      if [ -z "''${CCACHE_DISABLE:-}" ]; then
+        ccache --show-stats
+      fi
+    '';
+  })

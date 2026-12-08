@@ -1,5 +1,6 @@
 {
   buildLinux,
+  buildPackages,
   fetchurl,
   lib,
   stdenv,
@@ -35,7 +36,14 @@ let
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
   qualcommCommon = import ../../kernel/qualcomm.nix { inherit lib; };
-  buildPhoneLinux = import ../../kernel { inherit lib stdenv buildLinux; };
+  buildPhoneLinux = import ../../kernel {
+    inherit
+      lib
+      stdenv
+      buildLinux
+      buildPackages
+      ;
+  };
 
   # Console, earlycon, pstore and simple framebuffer before any driver probes.
   baseSettings = with lib.kernel; {

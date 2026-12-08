@@ -1,5 +1,6 @@
 {
   buildLinux,
+  buildPackages,
   stdenv,
   fetchurl,
   lib,
@@ -14,7 +15,14 @@ let
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
   qualcommCommon = import ../../kernel/qualcomm.nix { inherit lib; };
-  buildPhoneLinux = import ../../kernel { inherit lib stdenv buildLinux; };
+  buildPhoneLinux = import ../../kernel {
+    inherit
+      lib
+      stdenv
+      buildLinux
+      buildPackages
+      ;
+  };
 
   # Capri hardware: SM4250, PMI632, eMMC and the Novatek panel.
   deviceSettings = with lib.kernel; {
