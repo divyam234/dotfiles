@@ -2,6 +2,48 @@
 { lib }:
 with lib.kernel;
 {
+  # Exclude unrelated ARM64 SoCs and display drivers on both phones.
+  ARCH_ACTIONS = no;
+  ARCH_APPLE = no;
+  ARCH_BCM = no;
+  ARCH_BERLIN = no;
+  ARCH_EXYNOS = no;
+  ARCH_HISI = no;
+  ARCH_K3 = no;
+  ARCH_LAYERSCAPE = no;
+  ARCH_LG1K = no;
+  ARCH_MA35 = no;
+  ARCH_MEDIATEK = no;
+  ARCH_MESON = no;
+  ARCH_MVEBU = no;
+  ARCH_NXP = no;
+  ARCH_REALTEK = no;
+  ARCH_RENESAS = no;
+  ARCH_ROCKCHIP = no;
+  ARCH_SEATTLE = no;
+  ARCH_INTEL_SOCFPGA = no;
+  ARCH_STM32 = no;
+  ARCH_SUNXI = no;
+  ARCH_TEGRA = no;
+  ARCH_TESLA_FSD = no;
+  ARCH_THUNDER = no;
+  ARCH_THUNDER2 = no;
+  ARCH_UNIPHIER = no;
+  ARCH_VEXPRESS = no;
+  ARCH_VISCONTI = no;
+  ARCH_XGENE = no;
+  ARCH_ZYNQMP = no;
+  DRM_NOUVEAU = no;
+  DRM_ETNAVIV = no;
+  DRM_LIMA = no;
+  DRM_PANFROST = no;
+  DRM_TEGRA = no;
+  DRM_SUN4I = no;
+  DRM_ROCKCHIP = no;
+  DRM_MEDIATEK = no;
+  DRM_MESON = no;
+  DRM_EXYNOS = no;
+  DRM_RCAR_DU = no;
   SERIAL_QCOM_GENI = yes;
   SOUNDWIRE = yes;
   SOUNDWIRE_QCOM = yes;

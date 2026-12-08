@@ -1,7 +1,7 @@
 {
   buildLinux,
   stdenv,
-  fetchFromGitHub,
+  fetchurl,
   lib,
   features ? { },
   randstructSeed ? "",
@@ -9,12 +9,7 @@
   ...
 }@args:
 let
-  source = fetchFromGitHub {
-    owner = "divyam234";
-    repo = "capri-linux";
-    rev = "876688ad3e8676eb7bf22fdaa2d68b86e2098e48";
-    hash = "sha256-shxyFkQZOCi0++c3Ca/WjnTaBU6nwytlf7LjHRDWJgM=";
-  };
+  source = import ../../kernel/source.nix { inherit fetchurl; };
 
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
@@ -26,7 +21,7 @@ let
     ARM64_VA_BITS_39 = yes;
     NR_CPUS = lib.mkForce (freeform "8");
     RELOCATABLE = yes;
-    LOCALVERSION = freeform "-capri";
+    LOCALVERSION = freeform "";
     LOCALVERSION_AUTO = no;
     CHARGER_QCOM_SMB2 = yes;
     BATTERY_QCOM_QG = yes;
@@ -193,6 +188,8 @@ let
     DEBUG_INFO_DWARF5 = yes;
     DEBUG_INFO_COMPRESSED_ZLIB = yes;
     DEBUG_INFO_BTF = yes;
+    DEBUG_INFO_REDUCED = no;
+    DEBUG_INFO_SPLIT = no;
     MAGIC_SYSRQ = yes;
     DEBUG_FS = yes;
     COREDUMP = yes;
@@ -201,6 +198,20 @@ let
     CLK_GLYMUR_GCC = no;
     CLK_NORD_GCC = no;
     CLK_HAWI_GCC = no;
+    CLK_ELIZA_CAMCC = no;
+    CLK_ELIZA_GPUCC = no;
+    CLK_ELIZA_VIDEOCC = no;
+    CLK_GLYMUR_CAMCC = no;
+    CLK_GLYMUR_EVACC = no;
+    CLK_GLYMUR_GPUCC = no;
+    CLK_HAWI_CAMCC = no;
+    CLK_HAWI_GPUCC = no;
+    CLK_HAWI_VIDEOCC = no;
+    CLK_MAILI_VIDEOCC = no;
+    CLK_NORD_DISPCC = no;
+    CLK_NORD_CAMCC = no;
+    CLK_NORD_GPUCC = no;
+    CLK_NORD_VIDEOCC = no;
 
     # Preserve the existing device policy while changing the base config.
     # Review security-related disables separately from this migration.
@@ -277,6 +288,7 @@ let
     SCHED_MC = no;
     RANDOMIZE_KSTACK_OFFSET = no;
     BLOCK_LEGACY_AUTOLOAD = no;
+    BLK_DEV_MD = no;
     BLK_DEV_WRITE_MOUNTED = no;
     BLK_DEBUG_FS = no;
     MQ_IOSCHED_DEADLINE = no;
@@ -580,9 +592,7 @@ let
 
   kernel = buildPhoneLinux {
     pname = "linux-capri";
-    version = "7.4-rc5";
-    modDirVersion = "7.4.0-rc5-capri";
-    src = source;
+    inherit (source) version src modDirVersion;
     # Nixpkgs' generic common config pulls in drivers for unrelated SoCs.
     # Use explicit boot, systemd, filesystem and Capri settings instead.
     enableCommonConfig = false;
@@ -591,8 +601,13 @@ let
     autoModules = false;
     ignoreConfigErrors = false;
     structuredExtraConfig = nixosCommon // qualcommCommon // deviceSettings // structuredExtraConfig;
-    # Board support and the assistant button are already in the pinned source.
-    kernelPatches = args.kernelPatches or [ ];
+    kernelPatches = [
+      {
+        name = "capri-hardware";
+        patch = ./0001-capri-hardware.patch;
+      }
+    ]
+    ++ (args.kernelPatches or [ ]);
     inherit randstructSeed;
     features = features // {
       efiBootStub = true;

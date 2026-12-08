@@ -168,7 +168,7 @@ index adc6f850e..b8faa3d9c 100644
 -	fl->sctx = fastrpc_session_alloc(fl);
 +	fl->sctx = fastrpc_session_alloc(cctx);
  	if (!fl->sctx) {
- 		dev_err(&cctx->rpdev->dev, "No session available\n");
+ 		dev_err_ratelimited(&cctx->rpdev->dev, "No session available\n");
  		mutex_destroy(&fl->mutex);
 @@ -1829,11 +1827,11 @@ static int fastrpc_dmabuf_alloc(struct fastrpc_user *fl, char __user *argp)
  static int fastrpc_init_attach(struct fastrpc_user *fl, int pd)

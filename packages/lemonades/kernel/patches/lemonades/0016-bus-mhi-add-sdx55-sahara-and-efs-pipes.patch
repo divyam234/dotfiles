@@ -27,7 +27,7 @@ diff --git a/drivers/bus/mhi/host/Kconfig b/drivers/bus/mhi/host/Kconfig
 index da5cd0c9f..a8753074a 100644
 --- a/drivers/bus/mhi/host/Kconfig
 +++ b/drivers/bus/mhi/host/Kconfig
-@@ -29,3 +29,14 @@ config MHI_BUS_PCI_GENERIC
+@@ -29,4 +29,16 @@ config MHI_BUS_PCI_GENERIC
  	  This driver provides MHI PCI controller driver for devices such as
  	  Qualcomm SDX55 based PCIe modems.
  
@@ -42,16 +42,19 @@ index da5cd0c9f..a8753074a 100644
 +
 +	  To compile this driver as a module, choose M here: the module will be
 +	  called mhi_sahara.
++
+ source "drivers/bus/mhi/host/clients/Kconfig"
 diff --git a/drivers/bus/mhi/host/Makefile b/drivers/bus/mhi/host/Makefile
 index 859c2f384..0d8594689 100644
 --- a/drivers/bus/mhi/host/Makefile
 +++ b/drivers/bus/mhi/host/Makefile
-@@ -4,3 +4,5 @@ mhi-$(CONFIG_MHI_BUS_DEBUG) += debugfs.o
+@@ -4,4 +4,6 @@ mhi-$(CONFIG_MHI_BUS_DEBUG) += debugfs.o
  
  obj-$(CONFIG_MHI_BUS_PCI_GENERIC) += mhi_pci_generic.o
  mhi_pci_generic-y += pci_generic.o
 +
 +obj-$(CONFIG_MHI_SAHARA) += mhi_sahara.o
+ obj-y += clients/
 diff --git a/drivers/bus/mhi/host/boot.c b/drivers/bus/mhi/host/boot.c
 index 19c84913c..16a384e28 100644
 --- a/drivers/bus/mhi/host/boot.c

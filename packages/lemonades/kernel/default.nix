@@ -9,12 +9,7 @@
   ...
 }@args:
 let
-  version = "7.3.5";
-
-  src = fetchurl {
-    url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${version}.tar.xz";
-    hash = "sha256-jyk/g9VPC3ub5Whj68Xk6nnXPlMLSuVcVyvpfvOfCZA=";
-  };
+  inherit (import ../../kernel/source.nix { inherit fetchurl; }) version src modDirVersion;
 
   series = lib.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
     lib.splitString "\n" (builtins.readFile ./patches/series)
@@ -63,48 +58,6 @@ let
     DEBUG_INFO_BTF = no;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
 
-    # Disable non-QCOM SoCs and unrelated DRM drivers so Image.gz fits comfortably under ramdisk_offset (15.96 MB)
-    ARCH_ACTIONS = no;
-    ARCH_APPLE = no;
-    ARCH_BCM = no;
-    ARCH_BERLIN = no;
-    ARCH_EXYNOS = no;
-    ARCH_HISI = no;
-    ARCH_K3 = no;
-    ARCH_LAYERSCAPE = no;
-    ARCH_LG1K = no;
-    ARCH_MA35 = no;
-    ARCH_MEDIATEK = no;
-    ARCH_MESON = no;
-    ARCH_MVEBU = no;
-    ARCH_NXP = no;
-    ARCH_REALTEK = no;
-    ARCH_RENESAS = no;
-    ARCH_ROCKCHIP = no;
-    ARCH_SEATTLE = no;
-    ARCH_INTEL_SOCFPGA = no;
-    ARCH_STM32 = no;
-    ARCH_SUNXI = no;
-    ARCH_TEGRA = no;
-    ARCH_TESLA_FSD = no;
-    ARCH_THUNDER = no;
-    ARCH_THUNDER2 = no;
-    ARCH_UNIPHIER = no;
-    ARCH_VEXPRESS = no;
-    ARCH_VISCONTI = no;
-    ARCH_XGENE = no;
-    ARCH_ZYNQMP = no;
-    DRM_NOUVEAU = no;
-    DRM_ETNAVIV = no;
-    DRM_LIMA = no;
-    DRM_PANFROST = no;
-    DRM_TEGRA = no;
-    DRM_SUN4I = no;
-    DRM_ROCKCHIP = no;
-    DRM_MEDIATEK = no;
-    DRM_MESON = no;
-    DRM_EXYNOS = no;
-    DRM_RCAR_DU = no;
   };
 
   # OnePlus 9R (lemonades / SM8250) support, built in because this kernel ships
@@ -132,7 +85,8 @@ let
     INTERCONNECT_QCOM_SM8250 = yes;
     INTERCONNECT_QCOM_OSM_L3 = yes;
     QCOM_OCMEM = no;
-    QCOM_TZMEM_MODE_GENERIC = yes;
+    # Keep the generic TZMem allocator; the new QCOMTEE driver selects SHM Bridge.
+    QCOMTEE = no;
     QCOM_TZMEM_MODE_SHMBRIDGE = no;
     QCOM_PDR_HELPERS = yes;
 
@@ -344,8 +298,9 @@ let
     # Droidloom Android cell runtime: private binderfs, PSI (lmkd), built-in veth
     # cell networking and DMA-BUF heaps are boot-time requirements; they must be
     # built in because this kernel ships without a /lib/modules tree.
-    ANDROID_BINDER_IPC = yes;
-    ANDROID_BINDERFS = yes;
+    # Linux 7.4 replaces C Binder with Rust Binder, which includes binderfs.
+    RUST = yes;
+    ANDROID_BINDER_IPC_RUST = yes;
     PSI = yes;
     VETH = yes;
     DMABUF_HEAPS_SYSTEM = yes;
@@ -415,7 +370,7 @@ buildPhoneLinux {
     features
     ;
   kernelPatches = kernelPatches ++ (args.kernelPatches or [ ]);
-  modDirVersion = version;
+  inherit modDirVersion;
   enableCommonConfig = false;
   autoModules = false;
   ignoreConfigErrors = false;
