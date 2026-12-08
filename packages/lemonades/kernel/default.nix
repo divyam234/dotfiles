@@ -51,6 +51,10 @@ let
         name = "lemonades-wifi-mac";
         patch = ./patches/local/0007-lemonades-wifi-mac.patch;
       }
+      {
+        name = "lemonades-disable-big-cpu-idle";
+        patch = ./patches/local/0008-lemonades-disable-big-cpu-idle.patch;
+      }
     ];
 
   # System-wide options shared with the other Qualcomm handsets.
@@ -89,6 +93,10 @@ let
     DEBUG_INFO_NONE = no;
     DEBUG_INFO_DWARF5 = yes;
     DEBUG_INFO_BTF = yes;
+    # Enable ARM64 ftrace trampolines for attaching BPF LSM programs.
+    FUNCTION_TRACER = yes;
+    DYNAMIC_FTRACE = yes;
+    DYNAMIC_FTRACE_WITH_DIRECT_CALLS = yes;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
 
   };
