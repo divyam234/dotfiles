@@ -2,14 +2,14 @@
 {
   den.aspects.portals = {
     nixos =
-      { pkgs, ... }:
+      { lib, pkgs, ... }:
       {
         xdg.portal = {
           enable = true;
           xdgOpenUsePortal = true;
           config = {
             niri = {
-              "org.freedesktop.impl.portal.FileChooser" = [
+              "org.freedesktop.impl.portal.FileChooser" = lib.mkForce [
                 "luciole"
                 "gtk"
               ];
