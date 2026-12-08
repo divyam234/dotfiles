@@ -47,6 +47,10 @@ let
         name = "qdsp6-handle-rejected-lpass-vote";
         patch = ./patches/local/0006-qdsp6-handle-rejected-lpass-vote.patch;
       }
+      {
+        name = "lemonades-wifi-mac";
+        patch = ./patches/local/0007-lemonades-wifi-mac.patch;
+      }
     ];
 
   # System-wide options shared with the other Qualcomm handsets.

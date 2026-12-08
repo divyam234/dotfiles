@@ -1,0 +1,17 @@
+Subject: [PATCH] arm64: dts: lemonades: restore factory WLAN MAC
+
+The QCA6390 firmware reports a changing MAC address across boots.
+Use the original primary WLAN address from the stock persist
+qca6390/wlan_mac.bin Intf0MacAddress record. The ath11k driver
+already reads local-mac-address from the PCI device firmware node.
+
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+@@ -315,3 +315,7 @@
+ 		opp-peak-kBps = <8368000 51609600>;
+ 	};
+ };
++
++&wlan0 {
++	local-mac-address = [d0 49 7c 7c d9 00];
++};
