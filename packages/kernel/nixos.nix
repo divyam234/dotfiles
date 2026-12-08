@@ -476,4 +476,24 @@ with lib.kernel;
   SOUND = yes;
   SND = yes;
   SND_SOC = yes;
+
+  # Explicit system requirements shared by both phone kernels.
+  MODULES = yes;
+  BT = yes;
+  CFG80211 = yes;
+  MAC80211 = yes;
+  RFKILL = yes;
+  DEVTMPFS = yes;
+  DEVTMPFS_MOUNT = yes;
+  ZRAM = yes;
+  DRM = yes;
+  DRM_SIMPLEDRM = yes;
+  FB = yes;
+  USB_CONFIGFS_NCM = yes;
+  FUSE_FS = yes;
+  OVERLAY_FS = yes;
+  PSTORE = yes;
+  PSTORE_CONSOLE = yes;
+  PSTORE_PMSG = yes;
+  PSTORE_RAM = yes;
 }

@@ -8,6 +8,12 @@
 #
 {
   bison,
+  buildPackages,
+  cpio,
+  dtc,
+  gzip,
+  lib,
+  runCommand,
   buildUBoot,
   fetchFromGitHub,
   flex,
@@ -27,6 +33,66 @@ let
     ./patches/0006-cmd-bootmenu-return-to-menu.patch
     ./patches/0007-boot-bootflow-explicit-partition.patch
   ];
+  # Common board fragment and read-only extlinux policy. Capri applies the
+  # latter after its board fragment, preserving its existing Kconfig sequence.
+  commonConfig = ''
+    CONFIG_OF_SEPARATE=y
+    # CONFIG_OF_OMIT_DTB is not set
+    # CONFIG_OF_UPSTREAM_BUILD_VENDOR is not set
+    CONFIG_SYS_MALLOC_LEN=0x800000
+    CONFIG_SYS_MALLOC_F_LEN=0x10000
+    CONFIG_ENV_USE_DEFAULT_ENV_TEXT_FILE=y
+    CONFIG_ENV_IS_NOWHERE=y
+    # CONFIG_REQUIRE_SERIAL_CONSOLE is not set
+    CONFIG_PANIC_HANG=y
+    CONFIG_CMD_PAUSE=y
+    CONFIG_HUSH_PARSER=y
+    CONFIG_BUTTON_REMAP_PHONE_KEYS=y
+    CONFIG_CMD_PART=y
+    CONFIG_CMD_FS_GENERIC=y
+    CONFIG_USB_GADGET_DOWNLOAD=y
+    CONFIG_USB_FUNCTION_ACM=y
+    CONFIG_USB_GADGET_VENDOR_NUM=0x0525
+    CONFIG_USB_GADGET_PRODUCT_NUM=0xa4a7
+    # CONFIG_MSM_SERIAL is not set
+    # CONFIG_MSM_GENI_SERIAL is not set
+    # CONFIG_CMD_UFS is not set
+    # CONFIG_CMD_USB is not set
+    # CONFIG_USB_XHCI_HCD is not set
+  '';
+  bootPolicy = ''
+    CONFIG_BOOTSTD=y
+    CONFIG_BOOTMETH_EXTLINUX=y
+    CONFIG_CMD_BOOTFLOW=y
+    CONFIG_CMD_BOOTFLOW_FULL=y
+    CONFIG_CMD_BOOTMENU=y
+    CONFIG_BUTTON_GPIO=y
+    CONFIG_CMD_BOOTI=y
+    CONFIG_CMD_EXT4=y
+    CONFIG_FS_EXT4=y
+    # CONFIG_FAT_WRITE is not set
+    # CONFIG_EXT4_WRITE is not set
+    # CONFIG_CMD_EXT4_WRITE is not set
+    # CONFIG_CMD_GPT is not set
+    # CONFIG_CMD_SAVEENV is not set
+    # CONFIG_CMD_ERASEENV is not set
+    # CONFIG_FASTBOOT_FLASH is not set
+    # CONFIG_CMD_USB_MASS_STORAGE is not set
+    # CONFIG_DFU is not set
+    # CONFIG_CMD_DFU is not set
+    # CONFIG_EFI_LOADER is not set
+    # CONFIG_CMD_BOOTEFI is not set
+  '';
+  commonEnvironment = ''
+    bootdelay=-2
+    bootmenu_delay=6
+    bootcmd=bootmenu 6
+    menucmd=bootmenu -1
+    bootmeths=extlinux
+    bootmenu_1=Enable USB serial console=run serial_gadget
+    button_cmd_0_name=Volume Down
+    button_cmd_0=run menucmd
+  '';
 in
 {
   mkUBoot =
@@ -34,6 +100,14 @@ in
       defconfig ? "qcom_defconfig",
       # Device-only patches, applied after the shared set.
       extraPatches ? [ ],
+      boardName,
+      boardConfig,
+      boardEnvironment,
+      consoleInput,
+      consoleOutput,
+      menuTitle,
+      acmStartCommand ? "",
+      lateBootPolicy ? false,
       preConfigure ? "",
       postConfigure ? "",
       buildFlags ? [
@@ -58,11 +132,36 @@ in
       };
       inherit
         defconfig
-        preConfigure
-        postConfigure
         buildFlags
         filesToInstall
         ;
+      preConfigure = ''
+        cp ${./phone-generation-menu.h} boot/phone-generation-menu.h
+        cat ${
+          builtins.toFile "phone.config" (commonConfig + lib.optionalString (!lateBootPolicy) bootPolicy)
+        } ${boardConfig} > board/qualcomm/${boardName}.config
+        cat ${
+          builtins.toFile "phone.env" (
+            commonEnvironment
+            + ''
+              stdin=${consoleInput}
+              stdout=${consoleOutput}
+              stderr=${consoleOutput}
+              preboot=echo ${menuTitle}; echo Volume Up/Down to navigate - Power to select; echo Default NixOS boot in 6 seconds - press a key to stop
+              serial_gadget=echo Open the USB serial port on the host; ${acmStartCommand}setenv stdin ${consoleInput},usbacm && setenv stdout ${consoleOutput},usbacm && setenv stderr ${consoleOutput},usbacm && echo USB serial console enabled
+            ''
+          )
+        } ${boardEnvironment} > board/qualcomm/${boardName}.env
+      ''
+      + preConfigure;
+      postConfigure = ''
+        make ${boardName}.config
+        ${lib.optionalString lateBootPolicy ''
+          cat ${builtins.toFile "phone-boot-policy.config" bootPolicy} >> .config
+        ''}
+        ${postConfigure}
+        make olddefconfig
+      '';
       extraPatches = sharedPatches ++ extraPatches;
       nativeBuildInputs = [
         bison
@@ -72,4 +171,62 @@ in
         xxd
       ];
     };
+  mkBootImage =
+    {
+      name,
+      uboot,
+      requiredOptions ? [ ],
+      forbiddenOptions ? [ ],
+      environmentEntries ? [ ],
+      boardChecks ? "",
+      imageArgs,
+      imageName,
+      imageChecks ? "",
+    }:
+    runCommand name
+      {
+        nativeBuildInputs = [
+          buildPackages.android-tools
+          cpio
+          dtc
+          gzip
+        ];
+        passthru = { inherit uboot; };
+      }
+      ''
+        set -euo pipefail
+        for option in ARM64 OF_SEPARATE OF_BOARD SAVE_PREV_BL_FDT_ADDR \
+          BOOTSTD BOOTMETH_EXTLINUX CMD_BOOTFLOW CMD_BOOTFLOW_FULL \
+          CMD_BOOTMENU CMD_BOOTI BUTTON_GPIO BUTTON_KEYBOARD \
+          FS_EXT4 CMD_EXT4 PARTITION_UUIDS ENV_IS_NOWHERE \
+          ${lib.escapeShellArgs requiredOptions}; do
+          grep -qx "CONFIG_''${option}=y" ${uboot}/.config
+        done
+        for option in MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV \
+          FASTBOOT_FLASH DFU EFI_LOADER CMD_BOOTEFI ${lib.escapeShellArgs forbiddenOptions}; do
+          if grep -qx "CONFIG_''${option}=y" ${uboot}/.config; then
+            echo "Unsafe U-Boot configuration: ''${option}" >&2
+            exit 1
+          fi
+        done
+        if grep -Eq '^CONFIG_ENV_IS_IN_[A-Z_]+=y$' ${uboot}/.config; then
+          echo "U-Boot must not persist its environment to storage" >&2
+          exit 1
+        fi
+        for entry in 'bootdelay=-2' 'bootmenu_delay=6' 'bootcmd=bootmenu 6' \
+          'menucmd=bootmenu -1' ${lib.escapeShellArgs environmentEntries}; do
+          grep -aFq "$entry" ${uboot}/u-boot.bin
+        done
+        ${boardChecks}
+        mkdir -p "$out"
+        printf "%s" "" | cpio -o -H newc 2>/dev/null | gzip -n > empty-initramfs.gz
+        mkbootimg ${imageArgs} \
+          --kernel ${uboot}/u-boot.bin \
+          --ramdisk empty-initramfs.gz \
+          --output "$out/${imageName}"
+        test "$(head -c 8 "$out/${imageName}")" = "ANDROID!"
+        ${imageChecks}
+        ln -s ${uboot}/u-boot.bin "$out/u-boot.bin"
+        ln -s ${uboot}/u-boot.dtb "$out/u-boot.dtb"
+      '';
 }

@@ -1,7 +1,8 @@
 {
-  linuxManualConfig,
+  buildLinux,
   fetchurl,
   lib,
+  stdenv,
   features ? { },
   randstructSeed ? "",
   structuredExtraConfig ? { },
@@ -34,6 +35,8 @@ let
 
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
+  qualcommCommon = import ../../kernel/qualcomm.nix { inherit lib; };
+  buildPhoneLinux = import ../../kernel { inherit lib stdenv buildLinux; };
 
   # Console, earlycon, pstore and simple framebuffer before any driver probes.
   baseSettings = with lib.kernel; {
@@ -43,12 +46,10 @@ let
     RD_GZIP = yes;
 
     # SimpleDRM / SimpleFB for early panel output before DSI/DP probes
-    DRM = yes;
-    DRM_SIMPLEDRM = yes;
     SYSFB = yes;
     SYSFB_SIMPLEFB = yes;
-    FB = yes;
     FRAMEBUFFER_CONSOLE = yes;
+    FONTS = yes;
     FONT_8x16 = yes;
     FONT_TER16x32 = yes;
     SERIAL_EARLYCON = yes;
@@ -61,7 +62,6 @@ let
     DEBUG_INFO_NONE = yes;
     DEBUG_INFO_BTF = no;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
-    MODULES = yes;
 
     # Disable non-QCOM SoCs and unrelated DRM drivers so Image.gz fits comfortably under ramdisk_offset (15.96 MB)
     ARCH_ACTIONS = no;
@@ -125,35 +125,20 @@ let
     QCOM_RPMHPD = yes;
     QCOM_COMMAND_DB = yes;
     REGULATOR_QCOM_RPMH = yes;
-    SPMI = yes;
     SPMI_MSM_PMIC_ARB = yes;
     PINCTRL_MSM = yes;
     PINCTRL_SM8250 = yes;
     PINCTRL_SM8250_LPASS_LPI = yes;
-    PINCTRL_QCOM_SPMI_PMIC = yes;
-    MFD_SPMI_PMIC = yes;
-    QCOM_SMD_RPM = yes;
-    INTERCONNECT_QCOM = yes;
     INTERCONNECT_QCOM_SM8250 = yes;
     INTERCONNECT_QCOM_OSM_L3 = yes;
-    QCOM_AOSS_QMP = yes;
-    QCOM_SMEM = yes;
-    QCOM_LLCC = yes;
     QCOM_OCMEM = no;
     QCOM_TZMEM_MODE_GENERIC = yes;
     QCOM_TZMEM_MODE_SHMBRIDGE = no;
     QCOM_PDR_HELPERS = yes;
 
     # PON keys (power / volume down)
-    POWER_RESET_QCOM_PON = yes;
-    INPUT_PM8941_PWRKEY = yes;
 
     # Crash log retention across reboots (pstore / ramoops) + hardware watchdog
-    PSTORE = yes;
-    PSTORE_RAM = yes;
-    PSTORE_CONSOLE = yes;
-    PSTORE_PMSG = yes;
-    QCOM_WDT = yes;
 
     # UFS storage + filesystems
     SCSI = yes;
@@ -171,31 +156,24 @@ let
     EFI_PARTITION = yes;
 
     # USB 3.0 + OTG Dual-Role + Type-C + DisplayPort Alt-Mode + USB Gadget (NCM + ACM)
-    PHY_QCOM_USB_SNPS_FEMTO_V2 = yes;
     PHY_QCOM_USB_HS = yes;
     PHY_QCOM_QMP_PCIE = yes;
-    REGULATOR_QCOM_USB_VBUS = yes;
     I2C_QCOM_GENI = yes;
-    QCOM_GPI_DMA = yes;
     TYPEC_DP_ALTMODE = yes;
     TYPEC_MUX_FSA4480 = yes;
     PHY_QCOM_QMP_COMBO = yes;
     PHY_QCOM_QMP_USB = yes;
     USB = yes;
     USB_XHCI_HCD = yes;
-    USB_DWC3 = yes;
-    USB_DWC3_QCOM = yes;
     USB_DWC3_DUAL_ROLE = yes;
     USB_ROLE_SWITCH = yes;
     TYPEC = yes;
     TYPEC_TCPM = yes;
-    TYPEC_QCOM_PMIC = yes;
     USB_GADGET = yes;
     USB_LIBCOMPOSITE = yes;
     USB_CONFIGFS = yes;
     USB_CONFIGFS_ECM = yes;
     USB_CONFIGFS_ECM_SUBSET = yes;
-    USB_CONFIGFS_NCM = yes;
     USB_CONFIGFS_ACM = yes;
     USB_ACM = yes;
     USB_SERIAL = yes;
@@ -203,19 +181,14 @@ let
     USB_SERIAL_CP210X = yes;
     USB_SERIAL_FTDI_SIO = yes;
     CONFIGFS_FS = yes;
-    DEVTMPFS = yes;
-    DEVTMPFS_MOUNT = yes;
 
     # Display & Touch: full MSM DRM (DPU + DSI + DP + Adreno A650) + AMB655X + S3908
-    DRM_MSM = yes;
     DRM_MSM_DPU = yes;
     DRM_MSM_DSI = yes;
     DRM_MSM_DP = yes;
     DRM_PANEL_SAMSUNG_AMB655X = yes;
     TOUCHSCREEN_SYNAPTICS_S3908 = yes;
-    USB_TYPEC_DISPLAYPORT = yes;
     DRM_AUX_HPD_BRIDGE = yes;
-    ZRAM = yes;
     BACKLIGHT_CLASS_DEVICE = yes;
     BACKLIGHT_PWM = yes;
     REGULATOR_QCOM_REFGEN = yes;
@@ -235,28 +208,19 @@ let
     CHARGER_MPS_MP2650 = yes;
 
     # Serial / UART
-    SERIAL_QCOM_GENI = yes;
     SERIAL_QCOM_GENI_CONSOLE = yes;
 
     # Remoteproc / Wi-Fi / Bluetooth (for Phase 3 bring-up)
-    RFKILL = yes;
-    CFG80211 = yes;
-    MAC80211 = yes;
-    REMOTEPROC = yes;
     QCOM_RPROC_COMMON = yes;
     QCOM_MDT_LOADER = yes;
     QCOM_PIL_INFO = yes;
     QCOM_Q6V5_COMMON = yes;
     QCOM_Q6V5_PAS = yes;
-    RPMSG_QCOM_GLINK_SMEM = yes;
-    QRTR = yes;
-    QRTR_SMD = yes;
     QRTR_MHI = yes;
     MHI_BUS = yes;
     MHI_SAHARA = yes;
     ATH11K = yes;
     ATH11K_PCI = yes;
-    BT = yes;
     BT_HCIUART = yes;
     BT_HCIUART_SERDEV = yes;
     BT_HCIUART_QCA = yes;
@@ -267,7 +231,6 @@ let
     SOUND = yes;
     SND = yes;
     SND_SOC = yes;
-    SND_SOC_QCOM = yes;
     SND_SOC_QCOM_COMMON = yes;
     SND_SOC_QCOM_SDW = yes;
     SND_SOC_SM8250 = yes;
@@ -282,10 +245,7 @@ let
     SND_SOC_QDSP6_ASM_DAI = yes;
     SND_SOC_WCD938X = yes;
     SND_SOC_WCD938X_SDW = yes;
-    SOUNDWIRE = yes;
-    SOUNDWIRE_QCOM = yes;
     CLK_GFM_LPASS_SM8250 = yes;
-    QCOM_APR = yes;
     SND_SOC_LPASS_MACRO_COMMON = yes;
     SND_SOC_LPASS_VA_MACRO = yes;
     SND_SOC_LPASS_WSA_MACRO = yes;
@@ -298,8 +258,6 @@ let
 
     # Storage / compression / security
     BLK_DEV_DM = yes;
-    FUSE_FS = yes;
-    OVERLAY_FS = yes;
     ZSTD_COMPRESS = yes;
     SECURITY_LANDLOCK = yes;
 
@@ -320,32 +278,33 @@ let
     NFT_MASQ = yes;
     NFT_NAT = yes;
     NFT_REJECT = yes;
+    NFT_REJECT_IPV4 = yes;
+    NFT_REJECT_IPV6 = yes;
     NFT_COMPAT = yes;
     NETFILTER_XTABLES = yes;
+    NETFILTER_XT_NAT = yes;
     NETFILTER_XT_MARK = yes;
     NETFILTER_XT_CONNMARK = yes;
     IP_NF_IPTABLES = yes;
+    IP_NF_IPTABLES_LEGACY = yes;
     IP_NF_FILTER = yes;
     IP_NF_NAT = yes;
     IP_NF_TARGET_MASQUERADE = yes;
     IP_NF_MANGLE = yes;
     IP6_NF_IPTABLES = yes;
+    IP6_NF_IPTABLES_LEGACY = yes;
     IP6_NF_FILTER = yes;
     IP6_NF_NAT = yes;
     IP6_NF_TARGET_MASQUERADE = yes;
     IP6_NF_MANGLE = yes;
 
     # Remoteproc (ADSP / CDSP / MPSS) + FastRPC + PD Mapper + RMTFS
-    QCOM_SYSMON = yes;
-    RPMSG_QCOM_SMD = yes;
     RPMSG_QCOM_GLINK = yes;
     RPMSG_CHAR = yes;
     RPMSG_CTRL = yes;
     QCOM_Q6V5_MSS = yes;
     QCOM_PD_MAPPER = yes;
-    QCOM_RMTFS_MEM = yes;
     QCOM_SOCINFO = yes;
-    QCOM_FASTRPC = yes;
     QRTR_TUN = yes;
 
     # Wi-Fi / Bluetooth QCA6390 power sequencing + PCIe MHI
@@ -364,7 +323,6 @@ let
     RMNET = yes;
 
     # Audio LPASS pinctrl + Macros + WSA881X SoundWire speakers + SM8250 sound card
-    PINCTRL_LPASS_LPI = yes;
     SND_SOC_LPASS_RX_MACRO = yes;
     SND_SOC_LPASS_TX_MACRO = yes;
     SND_SOC_WSA881X = yes;
@@ -379,11 +337,8 @@ let
     # PMIC ADC5 / Thermal / Charger / QFPROM / SDAM / PDC reset
     QCOM_VADC_COMMON = yes;
     QCOM_SPMI_VADC = yes;
-    QCOM_SPMI_ADC5 = yes;
     QCOM_SPMI_ADC_TM5 = yes;
-    QCOM_SPMI_TEMP_ALARM = yes;
     NVMEM_QCOM_SEC_QFPROM = yes;
-    NVMEM_QCOM_SPMI_SDAM = yes;
     RESET_QCOM_PDC = yes;
 
     # Droidloom Android cell runtime: private binderfs, PSI (lmkd), built-in veth
@@ -449,32 +404,23 @@ let
     VT_CONSOLE = yes;
     DRM_FBDEV_EMULATION = yes;
   };
-  # linuxManualConfig takes a !config file, so render the settings once. The
-  # source of truth stays here: there are no .config files in the repository.
-  renderSetting =
-    name: value:
-    if !(value ? freeform) && value.tristate == "n" then
-      "# CONFIG_${name} is not set"
-    else
-      "CONFIG_${name}=${value.freeform or value.tristate}";
 
-  configfile = builtins.toFile "lemonades.config" (
-    lib.concatStringsSep "\n" (
-      lib.mapAttrsToList renderSetting (nixosCommon // baseSettings // settings // structuredExtraConfig)
-    )
-  );
 in
-linuxManualConfig {
+buildPhoneLinux {
   pname = "linux-lemonades";
   inherit
     version
     src
-    kernelPatches
-    configfile
     randstructSeed
     features
     ;
+  kernelPatches = kernelPatches ++ (args.kernelPatches or [ ]);
   modDirVersion = version;
+  enableCommonConfig = false;
+  autoModules = false;
+  ignoreConfigErrors = false;
+  structuredExtraConfig =
+    nixosCommon // qualcommCommon // baseSettings // settings // structuredExtraConfig;
   target = "Image";
   buildDTBs = true;
 }

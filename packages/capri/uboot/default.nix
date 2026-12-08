@@ -1,13 +1,14 @@
-{
-  android-tools,
-  callPackage,
-  cpio,
-  dtc,
-  gzip,
-  runCommand,
-}:
+{ callPackage }:
 let
   uboot = (callPackage ../../uboot { }).mkUBoot {
+    boardName = "motorola-capri";
+    boardConfig = ./capri.config;
+    boardEnvironment = ./default.env;
+    consoleInput = "serial,button-kbd";
+    consoleOutput = "serial,vidconsole";
+    menuTitle = "Motorola Capri Power - diagnostics and recovery";
+    acmStartCommand = "setenv stdin usbacm && ";
+    lateBootPolicy = true;
     extraPatches = [
       # Capri only.
       ../patches/0001-capri-board.patch
@@ -15,132 +16,65 @@ let
       ../patches/0004-uboot-pm6125-gpio-bias.patch
     ];
     preConfigure = ''
-      cp ${./default.env} board/qualcomm/motorola-capri.env
-      cp ${./capri.config} board/qualcomm/motorola-capri.config
       cp ${./capri.dts} dts/upstream/src/arm64/qcom/sm4250-motorola-capri-power.dts
       cp ${./capri-bootloader.c} arch/arm/mach-snapdragon/capri-bootloader.c
-      cp ${../../uboot/phone-generation-menu.h} boot/phone-generation-menu.h
     '';
     postConfigure = ''
-      make motorola-capri.config
       # Keep the boot path read-only even though the source patch also
       # exposes optional filesystem/GPT write commands.
       cat >> .config <<'EOF'
-      CONFIG_BOOTSTD=y
-      CONFIG_BOOTMETH_EXTLINUX=y
-      CONFIG_CMD_BOOTFLOW=y
-      CONFIG_CMD_BOOTFLOW_FULL=y
-      CONFIG_CMD_BOOTMENU=y
-      CONFIG_BUTTON_GPIO=y
       CONFIG_QCOM_PMIC_GPIO=y
-      CONFIG_CMD_BOOTI=y
       CONFIG_SUPPORT_RAW_INITRD=y
-      CONFIG_CMD_EXT4=y
-      CONFIG_FS_EXT4=y
       # CONFIG_MMC_WRITE is not set
-      # CONFIG_FAT_WRITE is not set
-      # CONFIG_EXT4_WRITE is not set
-      # CONFIG_CMD_EXT4_WRITE is not set
-      # CONFIG_CMD_GPT is not set
-      # CONFIG_CMD_SAVEENV is not set
-      # CONFIG_CMD_ERASEENV is not set
       # CONFIG_MMC_HW_PARTITIONING is not set
       # CONFIG_SUPPORT_EMMC_BOOT is not set
       # CONFIG_SUPPORT_EMMC_RPMB is not set
       # CONFIG_CMD_MMC_RPMB is not set
       # CONFIG_CMD_BKOPS_ENABLE is not set
       # CONFIG_USB_FUNCTION_FASTBOOT is not set
-      # CONFIG_FASTBOOT_FLASH is not set
       # CONFIG_USB_FUNCTION_MASS_STORAGE is not set
       # CONFIG_USB_MASS_STORAGE is not set
-      # CONFIG_CMD_USB_MASS_STORAGE is not set
-      # CONFIG_DFU is not set
       # CONFIG_DFU_MMC is not set
       # CONFIG_DFU_SCSI is not set
-      # CONFIG_CMD_DFU is not set
-      # CONFIG_EFI_HAVE_CAPSULE_SUPPORT is not set
-      # CONFIG_EFI_RUNTIME_UPDATE_CAPSULE is not set
-      # CONFIG_EFI_CAPSULE_ON_DISK is not set
-      # CONFIG_EFI_CAPSULE_FIRMWARE_RAW is not set
-      # CONFIG_EFI_VARIABLE_FILE_STORE is not set
-      # CONFIG_EFI_VARIABLE_SF_STORE is not set
-      # CONFIG_EFI_MM_COMM_TEE is not set
       EOF
-      make olddefconfig
     '';
   };
 
-  bootImage =
-    runCommand "capri-uboot-android-v3-boot-image"
-      {
-        nativeBuildInputs = [
-          android-tools
-          cpio
-          dtc
-          gzip
-        ];
-        passthru = { inherit uboot; };
-      }
-      ''
-        set -euo pipefail
-
-        # Enforce read-only storage access and direct extlinux Linux boot.
-        for option in \
-          ARM64 MOTOROLA_CAPRI OF_SEPARATE OF_BOARD \
-          LINUX_KERNEL_IMAGE_HEADER POSITION_INDEPENDENT \
-          INIT_SP_RELATIVE SAVE_PREV_BL_FDT_ADDR \
-          MMC MMC_SDHCI_MSM BOOTSTD BOOTMETH_EXTLINUX \
-          CMD_BOOTFLOW CMD_BOOTFLOW_FULL CMD_BOOTMENU CMD_BOOTI SUPPORT_RAW_INITRD \
-          BUTTON_GPIO BUTTON_KEYBOARD QCOM_PMIC_GPIO \
-          FS_EXT4 CMD_EXT4 PARTITION_UUIDS \
-          ENV_IS_NOWHERE EFI_VARIABLE_NO_STORE; do
-          grep -qx "CONFIG_''${option}=y" ${uboot}/.config
-        done
-        for option in \
-          MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV \
-          MMC_HW_PARTITIONING SUPPORT_EMMC_BOOT SUPPORT_EMMC_RPMB \
-          CMD_MMC_RPMB CMD_BKOPS_ENABLE FASTBOOT_FLASH \
-          USB_FUNCTION_FASTBOOT USB_FUNCTION_MASS_STORAGE DFU \
-          EFI_HAVE_CAPSULE_SUPPORT EFI_CAPSULE_ON_DISK \
-          EFI_VARIABLE_FILE_STORE EFI_VARIABLE_SF_STORE \
-          EFI_MM_COMM_TEE ENV_IS_IN_MMC OF_OMIT_DTB; do
-          if grep -qx "CONFIG_''${option}=y" ${uboot}/.config; then
-            echo "Unsafe U-Boot configuration: ''${option}" >&2
-            exit 1
-          fi
-        done
-        if grep -Eq '^CONFIG_ENV_IS_IN_[A-Z_]+=y$' ${uboot}/.config; then
-          echo "U-Boot must not persist its environment to storage" >&2
-          exit 1
-        fi
-        # One visible countdown, followed by an untimed recovery menu if
-        # the selected command returns. No storage boot before the menu.
-        for entry in \
-          'bootdelay=-2' \
-          'bootmenu_delay=6' \
-          'bootcmd=bootmenu 6' \
-          'menucmd=bootmenu -1'; do
-          grep -aFq "$entry" ${uboot}/u-boot.bin
-        done
-
-        test "$(fdtget -t x ${uboot}/u-boot.dtb / qcom,board-id)" = "500 b200"
-        test "$(fdtget -t s ${uboot}/u-boot.dtb /gpio-keys/key-volume-up label)" = "Volume Up"
-        test "$(fdtget -t x ${uboot}/u-boot.dtb /gpio-keys/key-volume-up linux,code)" = "73"
-        mkdir -p "$out"
-        printf "%s" "" | cpio -o -H newc 2>/dev/null | gzip -n > empty-initramfs.gz
-
-        mkbootimg \
-          --header_version 3 \
-          --kernel ${uboot}/u-boot.bin \
-          --ramdisk empty-initramfs.gz \
-          --cmdline capri.uboot=extlinux \
-          --output "$out/boot-uboot-capri-v3.img"
-
-        test "$(od -An -tu4 -j 40 -N 4 "$out/boot-uboot-capri-v3.img" | tr -d ' ')" = 3
-        test "$(head -c 8 "$out/boot-uboot-capri-v3.img")" = "ANDROID!"
-        ln -s ${uboot}/u-boot.bin "$out/u-boot.bin"
-        ln -s ${uboot}/u-boot.dtb "$out/u-boot.dtb"
-      '';
+  bootImage = (callPackage ../../uboot { }).mkBootImage {
+    name = "capri-uboot-android-v3-boot-image";
+    inherit uboot;
+    requiredOptions = [
+      "MOTOROLA_CAPRI"
+      "LINUX_KERNEL_IMAGE_HEADER"
+      "POSITION_INDEPENDENT"
+      "INIT_SP_RELATIVE"
+      "MMC"
+      "MMC_SDHCI_MSM"
+      "SUPPORT_RAW_INITRD"
+      "QCOM_PMIC_GPIO"
+    ];
+    forbiddenOptions = [
+      "MMC_HW_PARTITIONING"
+      "SUPPORT_EMMC_BOOT"
+      "SUPPORT_EMMC_RPMB"
+      "CMD_MMC_RPMB"
+      "CMD_BKOPS_ENABLE"
+      "USB_FUNCTION_FASTBOOT"
+      "USB_FUNCTION_MASS_STORAGE"
+      "ENV_IS_IN_MMC"
+      "OF_OMIT_DTB"
+    ];
+    boardChecks = ''
+      test "$(fdtget -t x ${uboot}/u-boot.dtb / qcom,board-id)" = "500 b200"
+      test "$(fdtget -t s ${uboot}/u-boot.dtb /gpio-keys/key-volume-up label)" = "Volume Up"
+      test "$(fdtget -t x ${uboot}/u-boot.dtb /gpio-keys/key-volume-up linux,code)" = "73"
+    '';
+    imageArgs = "--header_version 3 --cmdline capri.uboot=extlinux";
+    imageName = "boot-uboot-capri-v3.img";
+    imageChecks = ''
+      test "$(od -An -tu4 -j 40 -N 4 "$out/boot-uboot-capri-v3.img" | tr -d ' ')" = 3
+    '';
+  };
 in
 {
   inherit uboot bootImage;
