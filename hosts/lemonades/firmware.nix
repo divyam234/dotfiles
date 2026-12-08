@@ -1,8 +1,18 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  # /run survives the systemd initrd switch-root. Keep stock firmware out of
+  # /run survives the systemd initrd switch-root. Keep partition firmware out of
   # the Nix store and never mount Android partitions writable.
   root = "/run/lemonades-firmware";
+  # The generic SM8250 ZAP blob fails authentication on OnePlus devices.
+  gpuFirmware = pkgs.runCommand "lemonades-gpu-firmware" { } ''
+    install -Dm644 ${../../packages/lemonades/firmware/a650_zap.mbn} \
+      "$out/lib/firmware/qcom/sm8250/a650_zap.mbn"
+  '';
   stage = ''
     set -eu
     slot=a
@@ -57,6 +67,7 @@ let
 in
 {
   hardware.firmware = [
+    (lib.hiPrio gpuFirmware)
     pkgs.linux-firmware
     pkgs.wireless-regdb
   ];
@@ -141,6 +152,7 @@ in
         done
       }
       merge_firmware /run/current-system/firmware ${root}
+      ln -sfn /run/current-system/firmware/qcom/sm8250/a650_zap.mbn ${root}/qcom/sm8250/a650_zap.mbn
       echo ${root} > /sys/module/firmware_class/parameters/path
       # Retry devices which failed to probe before the stock firmware existed.
       for dev in /sys/bus/pci/devices/* /sys/bus/serial/devices/*; do
