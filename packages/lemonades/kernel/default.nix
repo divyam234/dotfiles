@@ -108,6 +108,7 @@ let
     QCOM_RPMHPD = yes;
     QCOM_COMMAND_DB = yes;
     REGULATOR_QCOM_RPMH = yes;
+    HWSPINLOCK_QCOM = yes;
     SPMI_MSM_PMIC_ARB = yes;
     PINCTRL_MSM = yes;
     PINCTRL_SM8250 = yes;

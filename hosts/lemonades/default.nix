@@ -6,11 +6,14 @@
       den.aspects.home-manager-policy
       den.aspects.phone
       den.aspects.desktop-common
+      den.aspects.security-workstation
+      den.aspects.oci-base
+      den.aspects.container-network
       den.aspects.phosh
     ];
 
     nixos =
-      { lib, ... }:
+      { lib, pkgs, ... }:
       {
         imports = [
           ./hardware.nix
@@ -27,6 +30,11 @@
         };
         zramSwap.enable = true;
         hardware.graphics.enable = true;
+        environment.systemPackages = with pkgs; [
+          libva-utils
+          vulkan-tools
+          mesa-demos
+        ];
         # Buffyboard draws directly to fbdev; it must not compete with Wayland.
         systemd.services.buffyboard.enable = false;
         services.pipewire.alsa.support32Bit = lib.mkForce false;
