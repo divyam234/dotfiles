@@ -3,9 +3,6 @@
   den.aspects.desktop.includes = [
     den.aspects.desktop-common
     den.aspects.fluxdown
-    den.aspects.tusk
-    den.aspects.tern
-    den.aspects.sublime
   ];
 
   den.aspects.desktop-common = { user, ... }: {
@@ -23,6 +20,8 @@
       den.aspects.luciole
       den.aspects.ghostty
       den.aspects.zed
+      den.aspects.tern
+      den.aspects.sublime
       den.aspects.nordvpn
     ];
 

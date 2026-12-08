@@ -61,35 +61,39 @@ in
     pkgs.wireless-regdb
   ];
   hardware.firmwareCompression = "none";
-  boot.kernelParams = [ "firmware_class.path=${root}" ];
-  boot.initrd.availableKernelModules = [
-    "vfat"
-    "nls_cp437"
-    "nls_iso8859-1"
-  ];
-  boot.initrd.extraFirmwarePaths = [
-    "ath11k/QCA6390/hw2.0/amss.bin"
-    "ath11k/QCA6390/hw2.0/m3.bin"
-    "ath11k/QCA6390/hw2.0/board-2.bin"
-    "qcom/a650_gmu.bin"
-    "qcom/a650_sqe.fw"
-    "qcom/sm8250/a650_zap.mbn"
-    "qca/htbtfw20.tlv"
-    "qca/htnv20.bin"
-    "regulatory.db"
-    "regulatory.db.p7s"
-  ];
-  boot.initrd.systemd.services.lemonades-firmware = {
-    description = "Mount stock Android firmware read-only";
-    wantedBy = [ "initrd.target" ];
-    before = [ "initrd-switch-root.target" ];
-    after = [ "systemd-udev-trigger.service" ];
-    path = [
-      pkgs.coreutils
-      pkgs.util-linux
-    ];
-    serviceConfig.Type = "oneshot";
-    script = stage;
+  boot = {
+    kernelParams = [ "firmware_class.path=${root}" ];
+    initrd = {
+      availableKernelModules = [
+        "vfat"
+        "nls_cp437"
+        "nls_iso8859-1"
+      ];
+      extraFirmwarePaths = [
+        "ath11k/QCA6390/hw2.0/amss.bin"
+        "ath11k/QCA6390/hw2.0/m3.bin"
+        "ath11k/QCA6390/hw2.0/board-2.bin"
+        "qcom/a650_gmu.bin"
+        "qcom/a650_sqe.fw"
+        "qcom/sm8250/a650_zap.mbn"
+        "qca/htbtfw20.tlv"
+        "qca/htnv20.bin"
+        "regulatory.db"
+        "regulatory.db.p7s"
+      ];
+      systemd.services.lemonades-firmware = {
+        description = "Mount stock Android firmware read-only";
+        wantedBy = [ "initrd.target" ];
+        before = [ "initrd-switch-root.target" ];
+        after = [ "systemd-udev-trigger.service" ];
+        path = [
+          pkgs.coreutils
+          pkgs.util-linux
+        ];
+        serviceConfig.Type = "oneshot";
+        script = stage;
+      };
+    };
   };
   # NixOS activation resets the firmware search path on configuration switches.
   system.activationScripts.lemonadesFirmware = {
