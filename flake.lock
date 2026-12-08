@@ -313,11 +313,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796728907,
-        "narHash": "sha256-AuSeqIUWHU09ZUrxn7mT4Pm0URdKcd3bH7npxeomBKA=",
+        "lastModified": 1796740733,
+        "narHash": "sha256-HfA+ybMgiNDrTqJXAehf05ykYCCL4EMa6hFrgWKTL58=",
         "owner": "divyam234",
         "repo": "nix-cache",
-        "rev": "1328d1f495a0f3263c481bbac166009d933864c3",
+        "rev": "8e32e8136b4f1c5add47099fda9b7ede28add402",
         "type": "github"
       },
       "original": {
