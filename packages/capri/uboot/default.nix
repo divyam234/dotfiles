@@ -14,6 +14,7 @@ let
       ../patches/0001-capri-board.patch
       ../patches/0003-uboot-capri-bootloader-command.patch
       ../patches/0004-uboot-pm6125-gpio-bias.patch
+      ../patches/0005-spmi-write-timeout.patch
     ];
     preConfigure = ''
       cp ${./capri.dts} dts/upstream/src/arm64/qcom/sm4250-motorola-capri-power.dts

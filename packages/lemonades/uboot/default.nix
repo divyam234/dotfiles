@@ -59,7 +59,7 @@ let
     environmentEntries = [
       "boot_targets=scsi"
       "bootmeths=extlinux"
-      "bootmenu_0=Boot NixOS generations=bootflow scan -alb"
+      "bootmenu_0=Boot NixOS generations=bootflow scan -lb scsi0:0x18"
       "bootmenu_1=Enable USB serial console=run serial_gadget"
       "serial_gadget=echo Open the USB serial port on the host"
     ];

@@ -1,16 +1,10 @@
-diff --git a/arch/arm/mach-snapdragon/Kconfig b/arch/arm/mach-snapdragon/Kconfig
-index edc9812..908ec3a 100644
 --- a/arch/arm/mach-snapdragon/Kconfig
 +++ b/arch/arm/mach-snapdragon/Kconfig
-@@ -9,6 +9,14 @@ config QCOM_ABL_MEMORY_HANDOFF
- 	  Protect the full relocation arena and EFI memory descriptors.
- 	  Opt-in only for tested devices with a compatible ABL handoff.
- 
-+
+@@ -18,3 +18,11 @@
 +config ONEPLUS_LEMONADES
++	bool "OnePlus 9R (lemonades)"
 +	select QCOM_ABL_MEMORY_HANDOFF
 +	select QCOM_PHONE_MENU
-+	bool "OnePlus 9R (lemonades)"
 +	help
 +	  Keep the boot image DTB on the live ABL control tree and stop the
 +	  firmware APSS watchdog before booting NixOS from the internal UFS.
@@ -18,10 +12,9 @@ index edc9812..908ec3a 100644
  config SYS_SOC
  	default "snapdragon"
  
-diff --git a/arch/arm/mach-snapdragon/Makefile b/arch/arm/mach-snapdragon/Makefile
 --- a/arch/arm/mach-snapdragon/Makefile
 +++ b/arch/arm/mach-snapdragon/Makefile
-@@ -3,6 +3,7 @@
+@@ -3,5 +3,6 @@
  
  obj-y += board.o
  obj-$(CONFIG_QCOM_ABL_MEMORY_HANDOFF) += qcom-abl-memory.o

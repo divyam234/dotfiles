@@ -5,7 +5,7 @@ Ignore failed reads rather than synthesizing key transitions from errors.
 
 --- a/drivers/input/button_kbd.c
 +++ b/drivers/input/button_kbd.c
-@@ -85,7 +85,11 @@
+@@ -87,10 +87,14 @@
  		state = button_get_state(button_gpio_devp);
 +		if (state != BUTTON_OFF && state != BUTTON_ON) {
 +			i++;
@@ -18,3 +18,6 @@ Ignore failed reads rather than synthesizing key transitions from errors.
  			priv->old_state[i] = state;
 -			input_add_keycode(input, code, state);
 +			input_add_keycode(input, code, state == BUTTON_OFF);
+ 		}
+ 		i++;
+ 	}

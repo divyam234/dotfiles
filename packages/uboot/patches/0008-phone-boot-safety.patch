@@ -1,0 +1,131 @@
+Subject: [PATCH] qcom: protect phone storage and preserve ABL boot metadata
+
+--- a/drivers/block/blk-uclass.c
++++ b/drivers/block/blk-uclass.c
+@@ -474,6 +474,8 @@
+ 	const struct blk_ops *ops = blk_get_ops(dev);
+ 	long blks_written;
+ 
++	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++		return -EROFS;
+ 	if (!ops->write)
+ 		return -ENOSYS;
+ 
+@@ -506,6 +508,8 @@
+ 	struct blk_desc *desc = dev_get_uclass_plat(dev);
+ 	const struct blk_ops *ops = blk_get_ops(dev);
+ 
++	if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++		return -EROFS;
+ 	if (!ops->erase)
+ 		return -ENOSYS;
+ 
+--- a/arch/arm/mach-snapdragon/of_fixup.c
++++ b/arch/arm/mach-snapdragon/of_fixup.c
+@@ -25,6 +25,9 @@
+ #include <dm/lists.h>
+ #include <event.h>
+ #include <fdt_support.h>
++#include <asm/global_data.h>
++#include <malloc.h>
++#include <linux/string.h>
+ #include <linux/errno.h>
+ #include <linker_lists.h>
+ #include <stdlib.h>
+@@ -281,7 +284,45 @@
+ 
+ EVENT_SPY_FULL(EVT_OF_LIVE_BUILT, qcom_of_fixup_nodes);
+ 
++DECLARE_GLOBAL_DATA_PTR;
++
+ int ft_board_setup(void __maybe_unused *blob, struct bd_info __maybe_unused *bd)
+ {
++	if (IS_ENABLED(CONFIG_QCOM_ABL_MEMORY_HANDOFF)) {
++		const void *control = gd->fdt_blob;
++		const char *args, *p, *slot = NULL;
++		const char *prefix = "androidboot.slot_suffix=";
++		char *joined;
++		int chosen, len, ret;
++
++		/* Linux owns its reserved-memory layout; do not import ABL carveouts. */
++		/* Forward only the validated A/B suffix, not Android bootargs. */
++		chosen = fdt_path_offset(control, "/chosen");
++		args = fdt_getprop(control, chosen, "bootargs", &len);
++		for (p = args; p && *p;) {
++			size_t n = strcspn(p, " ");
++
++			if (n == strlen(prefix) + 2 &&
++			    !strncmp(p, prefix, strlen(prefix)) &&
++			    p[n - 2] == '_' && (p[n - 1] == 'a' || p[n - 1] == 'b'))
++				slot = p[n - 1] == 'a' ? "_a" : "_b";
++			p += n;
++			while (*p == ' ')
++				p++;
++		}
++		if (!slot)
++			return 0;
++		chosen = fdt_path_offset(blob, "/chosen");
++		args = fdt_getprop(blob, chosen, "bootargs", &len);
++		if (!args)
++			args = "";
++		joined = malloc(strlen(args) + strlen(prefix) + 4);
++		if (!joined)
++			return -FDT_ERR_NOSPACE;
++		sprintf(joined, "%s %s%s", args, prefix, slot);
++		ret = fdt_setprop_string(blob, chosen, "bootargs", joined);
++		free(joined);
++		return ret;
++	}
+ 	return 0;
+ }
+--- a/drivers/spmi/spmi-msm.c
++++ b/drivers/spmi/spmi-msm.c
+@@ -232,9 +232,10 @@
+ 
+ 	/* Wait till CMD DONE status */
+ 	reg = 0;
+-	while (!reg) {
++	for (int i = 0; i < 1000000 && !reg; i++)
+ 		reg = readl(priv->spmi_obs + ch_offset + SPMI_REG_STATUS);
+-	}
++	if (!reg)
++		return -ETIMEDOUT;
+ 
+ 	if (reg ^ SPMI_STATUS_DONE) {
+ 		printf("SPMI read failure.\n");
+--- a/arch/arm/mach-snapdragon/board.c
++++ b/arch/arm/mach-snapdragon/board.c
+@@ -536,6 +536,8 @@
+ 	phys_addr_t addr;
+ 	struct fdt_header *fdt_blob = (struct fdt_header *)gd->fdt_blob;
+ 
++	qcom_late_init();
++
+ 	/* We need to be fairly conservative here as we support boards with just 1G of TOTAL RAM */
+ 	status |= !lmb_alloc(SZ_128M, &addr) ?
+ 		env_set_hex("loadaddr", addr) : 1;
+@@ -570,19 +572,21 @@
+ 			env_set_hex("fdtoverlay_addr_r", addr) : 1;
+ 	}
+ 
+-	if (status || fdt_status)
++	if (status || fdt_status) {
++		if (IS_ENABLED(CONFIG_QCOM_PHONE_MENU))
++			panic("Cannot allocate safe phone boot buffers\n");
+ 		log_warning("%s: Failed to set run time variables\n", __func__);
++	}
+ 
+ 	/* By default copy U-Boots FDT, it will be used as a fallback */
+ 	if (fdt_status)
+ 		log_warning("%s: Failed to reserve memory for copying FDT\n",
+ 			    __func__);
+ 	else
+-		memcpy((void *)addr, (void *)gd->fdt_blob,
++		memcpy((void *)env_get_hex("fdt_addr_r", 0), (void *)gd->fdt_blob,
+ 		       fdt32_to_cpu(fdt_blob->totalsize));
+ 
+ 	configure_env();
+-	qcom_late_init();
+ 
+ 	qcom_show_boot_source();
+ 	/* Configure the dfu_string for capsule updates */

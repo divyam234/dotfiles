@@ -2,12 +2,13 @@ Subject: [PATCH] gpio: use the pinconf-capable SPMI driver for PM8150
 
 --- a/drivers/gpio/qcom_pmic_gpio.c
 +++ b/drivers/gpio/qcom_pmic_gpio.c
-@@ -346,5 +346,4 @@
- 	{ .compatible = "qcom,pm8994-gpio" },	/* 22 GPIO's */
- 	{ .compatible = "qcom,pms405-gpio" },
+@@ -348,5 +348,4 @@
  	{ .compatible = "qcom,pm6125-gpio" },
 -	{ .compatible = "qcom,pm8150-gpio" },
  	{ }
+ };
+ 
+ U_BOOT_DRIVER(qcom_pmic_gpio) = {
 --- a/drivers/gpio/qcom_spmi_gpio.c
 +++ b/drivers/gpio/qcom_spmi_gpio.c
 @@ -745,4 +745,5 @@

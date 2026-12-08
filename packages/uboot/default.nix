@@ -32,6 +32,7 @@ let
     ./patches/0005-boot-pxe-phone-generation-menu.patch
     ./patches/0006-cmd-bootmenu-return-to-menu.patch
     ./patches/0007-boot-bootflow-explicit-partition.patch
+    ./patches/0008-phone-boot-safety.patch
   ];
   # Common board fragment and read-only extlinux policy. Capri applies the
   # latter after its board fragment, preserving its existing Kconfig sequence.
@@ -77,6 +78,8 @@ let
     # CONFIG_CMD_SAVEENV is not set
     # CONFIG_CMD_ERASEENV is not set
     # CONFIG_FASTBOOT_FLASH is not set
+    # CONFIG_CMD_WRITE is not set
+    # CONFIG_CMD_SCSI is not set
     # CONFIG_CMD_USB_MASS_STORAGE is not set
     # CONFIG_DFU is not set
     # CONFIG_CMD_DFU is not set
@@ -163,6 +166,10 @@ in
         make olddefconfig
       '';
       extraPatches = sharedPatches ++ extraPatches;
+      patchFlags = [
+        "-p1"
+        "--fuzz=0"
+      ];
       nativeBuildInputs = [
         bison
         flex
@@ -195,14 +202,14 @@ in
       }
       ''
         set -euo pipefail
-        for option in ARM64 OF_SEPARATE OF_BOARD SAVE_PREV_BL_FDT_ADDR \
+        for option in ARM64 OF_SEPARATE OF_BOARD SAVE_PREV_BL_FDT_ADDR QCOM_ABL_MEMORY_HANDOFF QCOM_PHONE_MENU OF_BOARD_SETUP \
           BOOTSTD BOOTMETH_EXTLINUX CMD_BOOTFLOW CMD_BOOTFLOW_FULL \
           CMD_BOOTMENU CMD_BOOTI BUTTON_GPIO BUTTON_KEYBOARD \
           FS_EXT4 CMD_EXT4 PARTITION_UUIDS ENV_IS_NOWHERE \
           ${lib.escapeShellArgs requiredOptions}; do
           grep -qx "CONFIG_''${option}=y" ${uboot}/.config
         done
-        for option in MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV \
+        for option in MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV CMD_WRITE CMD_SCSI \
           FASTBOOT_FLASH DFU EFI_LOADER CMD_BOOTEFI ${lib.escapeShellArgs forbiddenOptions}; do
           if grep -qx "CONFIG_''${option}=y" ${uboot}/.config; then
             echo "Unsafe U-Boot configuration: ''${option}" >&2

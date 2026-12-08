@@ -1,15 +1,10 @@
-diff --git a/arch/arm/mach-snapdragon/Kconfig b/arch/arm/mach-snapdragon/Kconfig
-index edc98122..06b1773a 100644
 --- a/arch/arm/mach-snapdragon/Kconfig
 +++ b/arch/arm/mach-snapdragon/Kconfig
-@@ -9,6 +9,15 @@ config QCOM_ABL_MEMORY_HANDOFF
- 	  Protect the full relocation arena and EFI memory descriptors.
- 	  Opt-in only for tested devices with a compatible ABL handoff.
- 
+@@ -18,3 +18,12 @@
 +config MOTOROLA_CAPRI
++	bool "Motorola Moto G10 Power XT2127-4"
 +	select QCOM_ABL_MEMORY_HANDOFF
 +	select QCOM_PHONE_MENU
-+	bool "Motorola Moto G10 Power XT2127-4"
 +	help
 +	  Use an internal Capri driver tree while retaining the live ABL RAM
 +	  banks and firmware reservations. Android vendor_boot and DTBO are
@@ -18,7 +13,7 @@ index edc98122..06b1773a 100644
  config SYS_SOC
  	default "snapdragon"
  
-@@ -33,6 +42,7 @@ config SYS_MALLOC_LEN
+@@ -39,6 +48,7 @@
  	default 0x800000
  
  config LNX_KRNL_IMG_TEXT_OFFSET_BASE
