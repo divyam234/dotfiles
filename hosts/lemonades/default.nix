@@ -28,7 +28,10 @@
           enable = true;
           powerOnBoot = true;
         };
-        zramSwap.enable = true;
+        zramSwap = {
+          enable = true;
+          algorithm = "lz4";
+        };
         hardware.graphics.enable = true;
         environment.systemPackages = with pkgs; [
           libva-utils

@@ -244,6 +244,7 @@ let
     # Storage / compression / security
     BLK_DEV_DM = yes;
     ZSTD_COMPRESS = yes;
+    ZRAM_BACKEND_LZ4 = yes;
     SECURITY_LANDLOCK = yes;
 
     # Networking for Tailscale / VPN / Firewall (TUN + policy routing + nftables/iptables)
