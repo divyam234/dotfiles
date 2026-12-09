@@ -1,0 +1,29 @@
+Subject: [PATCH] clk: qcom: dispcc-sm8250: avoid spurious PLL1 retuning
+
+The MDP divide-by-seven entry rounds the nominal 600 MHz PLL1
+rate up to 85714286 Hz. The RCG rate calculation then requests
+600000002 Hz from PLL1, which the Lucid PLL rounds up to 600000292 Hz.
+This triggers an unnecessary latch operation on each transition to
+or from that entry; latch failures have been observed on Lemonades.
+
+Use the integer-truncated output rate instead. The reconstructed
+parent request is 599999988 Hz, which rounds to 600 MHz with the
+19.2 MHz reference and 16-bit alpha. Keep CLK_SET_RATE_PARENT and
+all other frequency entries unchanged.
+---
+ drivers/clk/qcom/dispcc-sm8250.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/clk/qcom/dispcc-sm8250.c b/drivers/clk/qcom/dispcc-sm8250.c
+--- a/drivers/clk/qcom/dispcc-sm8250.c
++++ b/drivers/clk/qcom/dispcc-sm8250.c
+@@ -543,7 +543,8 @@
+ 
+ static const struct freq_tbl ftbl_disp_cc_mdss_mdp_clk_src[] = {
+ 	F(19200000, P_BI_TCXO, 1, 0, 0),
+-	F(85714286, P_DISP_CC_PLL1_OUT_MAIN, 7, 0, 0),
++	/* Truncate 600 MHz / 7 to avoid rounding PLL1 above 600 MHz. */
++	F(85714285, P_DISP_CC_PLL1_OUT_MAIN, 7, 0, 0),
+ 	F(100000000, P_DISP_CC_PLL1_OUT_MAIN, 6, 0, 0),
+ 	F(150000000, P_DISP_CC_PLL1_OUT_MAIN, 4, 0, 0),
+ 	F(200000000, P_DISP_CC_PLL1_OUT_MAIN, 3, 0, 0),

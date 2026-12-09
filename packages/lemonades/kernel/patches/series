@@ -26,15 +26,37 @@ iris-vaapi/0004-media-iris-Preserve-timestamps-on-error-buffers.patch
 iris-vaapi/0005-media-iris-Recycle-decoder-buffers-for-non-display-p.patch
 
 lemonades/0024-remoteproc-qcom-lemonades-defer-dsp-autoboot.patch
-# Nura USB-C, display and audio changes adapted to 7.4-rc5.
+# Nura USB-C role switching and audio; DP controller fixes superseded below.
 lemonades/0020-usbc-dp-role-switch.patch
-lemonades/0021-displayport-reliability-audio.patch
-lemonades/0022-displayport-frame-completion-debugfs.patch
-lemonades/0023-displayport-retry-edid.patch
+lemonades/0021-hdmi-audio.patch
 
 # Follow-up fixes from the 7.4 driver review.
 lemonades/0025-phy-qcom-qmp-handle-reconfiguration-errors.patch
-lemonades/0026-displayport-complete-mux-and-hpd-initialization.patch
+lemonades/0026-typec-complete-mux-before-hpd.patch
+lemonades/0027-typec-displayport-defer-probe-until-host.patch
+lemonades/0028-clk-qcom-dispcc-sm8250-avoid-spurious-pll1-retuning.patch
+
+# Upstream MSM DP hotplug and link training v3 (2026-12-02).
+dp-v3/0001-configure-voltage-swing-and-pre-emphasis-for-all-active-lanes.patch
+dp-v3/0002-reset-cached-link-info-before-reading-dpcd-capabilities.patch
+dp-v3/0003-keep-training-pattern-active-until-stream-video-is-ready.patch
+dp-v3/0004-reinit-video-comp-and-guard-stream-state-on-link-maintenance.patch
+dp-v3/0005-avoid-synchronous-runtime-pm-put-from-hpd-irq-thread.patch
+dp-v3/0006-track-dp-sink-count-capability-and-sync-prev-sink-count.patch
+dp-v3/0007-fix-hpd-plugged-aux-gate-and-runtime-pm-tracking.patch
+dp-v3/0008-keep-phy-initialized-while-plugged-across-link-unprepare.patch
+dp-v3/0009-re-read-edid-on-demand-in-get-modes-when-blob-is-missing.patch
+dp-v3/0010-guard-internal-hpd-state-checks-when-external-hpd-is-used.patch
+dp-v3/0011-dispatch-native-irq-hpd-directly-to-msm-dp-irq-hpd-handle.patch
+
+# OnePlus 8 Pro Nura display fixes (246dbe0967e26b9255f3faaa9505f49b4cf98d69).
+# DPU resource-clean v2 in original upstream dependency order.
+nura-display/0161-drm-msm-dpu-reset-unassigned-resource-slots-to-NULL-.patch
+nura-display/0146-drm-msm-dpu-cache-layer-mixers-for-encoder-cleanup.patch
+nura-display/0147-drm-msm-dpu-clean-up-command-mode-encoder-on-disable.patch
+nura-display/0162-drm-msm-dpu-Match-setup_dither-cleanup-to-the-way-it.patch
+nura-display/0163-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
+nura-display/0077-drm-msm-dsi-release-PLL-bias-references-after-a-lock.patch
 
 # Additional Iris HFI Gen1 improvements from the Nura stack.
 iris-vaapi/0226-media-iris-encode-the-requested-size-not-the-aligned.patch
