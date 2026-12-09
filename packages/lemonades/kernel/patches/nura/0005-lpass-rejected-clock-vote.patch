@@ -1,0 +1,26 @@
+Subject: [PATCH] ASoC: qdsp6: complete rejected LPASS clock votes
+
+Port the previous Lemonades local/0006 fix to Nura 7.3. Complete the
+waiter on a basic error response to a clock vote, preserving the DSP
+error rather than waiting for the dedicated response to time out.
+
+diff --git a/sound/soc/qcom/qdsp6/q6afe.c b/sound/soc/qcom/qdsp6/q6afe.c
+index f0ff1350e..86749a749 100644
+--- a/sound/soc/qcom/qdsp6/q6afe.c
++++ b/sound/soc/qcom/qdsp6/q6afe.c
+@@ -1036,6 +1036,15 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
+ 				wake_up(&afe->wait);
+ 			}
+ 			break;
++		case AFE_CMD_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
++			/* A rejected vote has no dedicated response packet. */
++			if (res->status) {
++				afe->result.status = res->status;
++				afe->result.opcode =
++					AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST;
++				wake_up(&afe->wait);
++			}
++			break;
+ 		default:
+ 			dev_err(afe->dev, "Unknown cmd 0x%x\n",	res->opcode);
+ 			break;

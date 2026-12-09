@@ -1,0 +1,380 @@
+Subject: [PATCH] Lemonades board description and deferred DSP boot
+
+Board adapted from Nura sm8250-oneplus-kebab.dts; includes Roman Kuraev's 0095 topology and matsta10's Armbian PR #11753 board wiring. Preserve stock firmware paths, MAC addresses, CPU OPP and idle workaround from the previous Lemonades configuration.
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 119a6c64f..9783c42e9 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -367,6 +367,7 @@ dtb-$(CONFIG_ARCH_QCOM) += sm8250-lenovo-q706f.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-mtp.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-oneplus-instantnoodlep.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-oneplus-kebab.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-oneplus-lemonades.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-samsung-r8q.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-samsung-x1q.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-sony-xperia-edo-pdx203.dtb
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+index a005546c2..3d0b30f6a 100644
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -861,6 +861,12 @@ static int qcom_pas_probe(struct platform_device *pdev)
+ 
+ 	rproc->has_iommu = of_property_present(pdev->dev.of_node, "iommus");
+ 	rproc->auto_boot = desc->auto_boot;
++	/* Lemonades mounts its stock DSP firmware from userspace. */
++	if (of_machine_is_compatible("oneplus,lemonades") &&
++	    (of_device_is_compatible(pdev->dev.of_node, "qcom,sm8250-adsp-pas") ||
++	     of_device_is_compatible(pdev->dev.of_node, "qcom,sm8250-cdsp-pas") ||
++	     of_device_is_compatible(pdev->dev.of_node, "qcom,sm8250-slpi-pas")))
++		rproc->auto_boot = false;
+ 	rproc_coredump_set_elf_info(rproc, ELFCLASS32, EM_NONE);
+ 
+ 	pas = rproc->priv;
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+new file mode 100644
+index 000000000..e17f8f19e
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+@@ -0,0 +1,341 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * Copyright (c) 2026, The Linux Foundation.
++ */
++
++#include "sm8250-oneplus-common.dtsi"
++
++/ {
++	model = "OnePlus 9R";
++	compatible = "oneplus,lemonades", "qcom,sm8250", "qcom,kona";
++	qcom,board-id = <QCOM_BOARD_ID_MTP 0x0>,
++			<0x10008 0x0>,
++			<0x0 0x0>;
++};
++
++&adsp {
++	firmware-name = "qcom/sm8250/OnePlus/adsp.mdt";
++
++	status = "okay";
++};
++
++&battery {
++	charge-full-design-microamp-hours = <4500000>;
++	energy-full-design-microwatt-hours = <19575000>;
++	voltage-max-design-microvolt = <4350000>;
++};
++
++&cdsp {
++	firmware-name = "qcom/sm8250/OnePlus/cdsp.mdt";
++
++	status = "okay";
++};
++
++&display_panel {
++	compatible = "samsung,amb655x";
++
++	width-mm = <70>;
++	height-mm = <151>;
++
++	status = "okay";
++};
++
++&framebuffer {
++	width = <1080>;
++	height = <2400>;
++	stride = <(1080 * 4)>;
++};
++
++&gpu_zap_shader {
++	firmware-name = "qcom/sm8250/a650_zap.mbn";
++};
++
++&i2c2 {
++	pm8008: pmic@8 {
++		compatible = "qcom,pm8008";
++		reg = <0x8>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <112 IRQ_TYPE_EDGE_RISING>;
++
++		reset-gpios = <&tlmm 93 GPIO_ACTIVE_LOW>;
++
++		vdd-l1-l2-supply = <&vreg_s8c_1p3>;
++		vdd-l3-l4-supply = <&vreg_bob>;
++		vdd-l5-supply = <&vreg_bob>;
++		vdd-l6-supply = <&vreg_bob>;
++		vdd-l7-supply = <&vreg_bob>;
++
++		gpio-controller;
++		#gpio-cells = <2>;
++		gpio-ranges = <&pm8008 0 0 2>;
++
++		interrupt-controller;
++		#interrupt-cells = <2>;
++
++		#thermal-sensor-cells = <0>;
++
++		pinctrl {
++			gpio-keys-state {
++				pins = "gpio1";
++				function = "normal";
++			};
++		};
++
++		regulators {
++			ldo1 {
++				regulator-name = "vreg_l1p";
++				regulator-min-microvolt = <528000>;
++				regulator-max-microvolt = <1504000>;
++			};
++
++			ldo2 {
++				regulator-name = "vreg_l2p";
++				regulator-min-microvolt = <528000>;
++				regulator-max-microvolt = <1300000>;
++			};
++
++			ldo3 {
++				regulator-name = "vreg_l3p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo4 {
++				regulator-name = "vreg_l4p";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++			};
++
++			ldo5 {
++				regulator-name = "vreg_l5p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo6 {
++				regulator-name = "vreg_l6p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo7 {
++				regulator-name = "vreg_l7p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++		};
++	};
++};
++
++&i2c13 {
++	clock-frequency = <400000>;
++
++	status = "okay";
++
++	touchscreen@4b {
++		compatible = "syna,s3908";
++		reg = <0x4b>;
++		interrupts-extended = <&tlmm 39 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&vreg_l13a_ts_3p0>;
++		vcc-supply = <&vreg_l1c_1p8>;
++		pinctrl-0 = <&ts_int_default>;
++		pinctrl-1 = <&ts_rst_suspend>;
++		pinctrl-names = "default";
++	};
++};
++
++&i2c16 {
++	status = "okay";
++
++	lemonades_gauge: fuel-gauge@55 {
++		compatible = "ti,bq27541";
++		reg = <0x55>;
++		monitored-battery = <&battery>;
++	};
++};
++
++&panel_vout_default {
++	pins = "gpio24";
++};
++
++&panel_vout_suspend {
++	pins = "gpio24";
++};
++
++&qca6390_pmu {
++	vddpmu-supply = <&vreg_s6a_0p95>;
++	vddrfa0p95-supply = <&vreg_s6a_0p95>;
++};
++
++&qca639x {
++	vddpmu-supply = <&vreg_s6a_0p95>;
++	vddrfa1-supply = <&vreg_s6a_0p95>;
++};
++
++&slpi {
++	firmware-name = "qcom/sm8250/slpi/slpi.mdt";
++
++	status = "okay";
++};
++
++&tlmm {
++	pm8008_default: pm8008-default-state {
++		pins = "gpio93";
++		function = "gpio";
++		bias-pull-up;
++		output-high;
++		drive-strength = <2>;
++	};
++};
++
++&sound {
++	model = "SM8250-OnePlus-9R";
++	audio-routing =
++		"AMIC2", "MIC BIAS2",
++		"TX DMIC0", "MIC BIAS1",
++		"TX DMIC1", "MIC BIAS1",
++		"TX DMIC2", "MIC BIAS4",
++		"TX DMIC3", "MIC BIAS3",
++		"TX DMIC4", "MIC BIAS4",
++		"TX DMIC5", "MIC BIAS4",
++		"DMIC1", "MIC BIAS1",
++		"DMIC2", "MIC BIAS1",
++		"DMIC3", "MIC BIAS3",
++		"DMIC4", "MIC BIAS3",
++		"DMIC5", "MIC BIAS4",
++		"DMIC6", "MIC BIAS4",
++		"IN1_HPHL", "HPHL_OUT",
++		"IN2_HPHR", "HPHR_OUT",
++		"IN3_AUX", "AUX_OUT",
++		"TX SWR_ADC0", "ADC1_OUTPUT",
++		"TX SWR_ADC1", "ADC2_OUTPUT",
++		"TX SWR_ADC2", "ADC3_OUTPUT",
++		"TX SWR_ADC3", "ADC4_OUTPUT",
++		"TX SWR_DMIC0", "DMIC1_OUTPUT",
++		"TX SWR_DMIC1", "DMIC2_OUTPUT",
++		"TX SWR_DMIC2", "DMIC3_OUTPUT",
++		"TX SWR_DMIC3", "DMIC4_OUTPUT",
++		"TX SWR_DMIC4", "DMIC5_OUTPUT",
++		"TX SWR_DMIC5", "DMIC6_OUTPUT",
++		"TX SWR_DMIC6", "DMIC7_OUTPUT",
++		"TX SWR_DMIC7", "DMIC8_OUTPUT",
++		"RX_TX DEC0_INP", "TX DEC0 MUX",
++		"RX_TX DEC1_INP", "TX DEC1 MUX",
++		"RX_TX DEC2_INP", "TX DEC2 MUX",
++		"RX_TX DEC3_INP", "TX DEC3 MUX",
++		"VA DMIC0", "VA MIC BIAS3",
++		"VA DMIC1", "VA MIC BIAS1",
++		"VA DMIC2", "VA MIC BIAS1",
++		"VA DMIC3", "VA MIC BIAS3",
++		"VA DMIC4", "VA MIC BIAS4",
++		"VA DMIC5", "VA MIC BIAS4",
++		"VA SWR_ADC0", "ADC1_OUTPUT",
++		"VA SWR_ADC1", "ADC2_OUTPUT",
++		"VA SWR_ADC2", "ADC3_OUTPUT",
++		"VA SWR_ADC3", "ADC4_OUTPUT",
++		"VA SWR_MIC0", "DMIC1_OUTPUT",
++		"VA SWR_MIC1", "DMIC2_OUTPUT",
++		"VA SWR_MIC2", "DMIC3_OUTPUT",
++		"VA SWR_MIC3", "DMIC4_OUTPUT",
++		"VA SWR_MIC4", "DMIC5_OUTPUT",
++		"VA SWR_MIC5", "DMIC6_OUTPUT",
++		"VA SWR_MIC6", "DMIC7_OUTPUT",
++		"VA SWR_MIC7", "DMIC8_OUTPUT";
++};
++
++&venus {
++	firmware-name = "qcom/sm8250/OnePlus/kebab/venus.mdt";
++
++	status = "okay";
++};
++
++&vreg_f {
++	status = "disabled";
++};
++
++&wcd938x {
++	qcom,hphl-jack-type-normally-closed;
++};
++
++&cpu7_opp_table {
++	opp-3187200000 {
++		opp-hz = /bits/ 64 <3187200000>;
++		opp-peak-kBps = <8368000 51609600>;
++	};
++};
++
++&big_cpu_sleep_0 {
++	status = "disabled";
++};
++
++&ramoops {
++	ecc-size = <16>;
++};
++
++&uart6 {
++	bluetooth {
++		local-bd-address = [ 57 1d fb 82 a7 02 ];
++	};
++};
++
++&wlan0 {
++	local-mac-address = [d0 49 7c 7c d9 00];
++};
++
++&mdss_dp_out {
++	data-lanes = <0 1 2 3>;
++};
++
++&usb_1_dwc3 {
++	dr_mode = "otg";
++	mode-switch;
++};
++
++&i2c5 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	mp2650_otg: charger@5c {
++		compatible = "mps,mp2650-otg";
++		reg = <0x5c>;
++		enable-gpios = <&pm8150_gpios 3 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&mp2650_otg_default>;
++		gauge-supply = <&lemonades_gauge>;
++		regulator-name = "mp2650-otg";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++	};
++};
++
++&pm8150_gpios {
++	mp2650_otg_default: mp2650-otg-default-state {
++		pins = "gpio3";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++		output-low;
++	};
++};
++
++&pm8150b_typec {
++	connector {
++		vbus-supply = <&mp2650_otg>;
++		op-sink-microwatt = <18000000>;
++		source-pdos = <PDO_FIXED(5000, 1200,
++				 PDO_FIXED_DUAL_ROLE |
++				 PDO_FIXED_USB_COMM |
++				 PDO_FIXED_DATA_SWAP)>;
++		sink-pdos = <PDO_FIXED(5000, 2000,
++				 PDO_FIXED_DUAL_ROLE |
++				 PDO_FIXED_USB_COMM |
++				 PDO_FIXED_DATA_SWAP)
++			     PDO_FIXED(9000, 2000, 0)>;
++	};
++};
++
++&pm8150b_vbus {
++	status = "disabled";
++};
