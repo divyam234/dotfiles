@@ -102,7 +102,13 @@ in
           pkgs.util-linux
         ];
         serviceConfig.Type = "oneshot";
-        script = stage;
+        # Keep the board calibration available across switch-root, before stage 2
+        # merges the standard firmware tree. ath11k can bind during that gap.
+        script = ''
+          install -Dm644 /lib/firmware/ath11k/QCA6390/hw2.0/board-2.bin \
+            ${root}/ath11k/QCA6390/hw2.0/board-2.bin
+        ''
+        + stage;
       };
     };
   };
