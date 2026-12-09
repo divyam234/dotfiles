@@ -12,6 +12,10 @@
     {
       networking.networkmanager.unmanaged = [ "interface-name:usb*" ];
 
+      # Start the skipped service when the controller returns to device mode.
+      services.udev.extraRules = ''
+        ACTION=="add", SUBSYSTEM=="udc", TAG+="systemd", ENV{SYSTEMD_WANTS}+="usb-ecm.service"
+      '';
       systemd.services.usb-ecm = {
         description = "USB ECM networking for SSH";
         wantedBy = [ "multi-user.target" ];
@@ -25,6 +29,16 @@
           util-linux
         ];
         serviceConfig = {
+          # Host mode is normal when docked; skip without marking the unit failed.
+          ExecCondition = pkgs.writeShellScript "usb-ecm-device-mode" ''
+            for role in /sys/class/usb_role/*/role; do
+              [ -r "$role" ] || continue
+              if IFS= read -r data_role < "$role" && [ "$data_role" = host ]; then
+                exit 1
+              fi
+            done
+            exit 0
+          '';
           Type = "oneshot";
           RemainAfterExit = true;
           Restart = "on-failure";
