@@ -14,20 +14,16 @@ zero delay and reject streaming changes.
 
 Based-on: https://lore.kernel.org/linux-media/20261029-iris-va-fixes-v1-1-44a2783f782b@radxa.com/
 Link: https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250/blob/cad09e061ef6cf689a4a1e54d27562e0f042236a/techpack/video/msm/vidc/msm_vdec.c
----
- .../media/platform/qcom/iris/iris_hfi_gen1.c  | 17 +++++++++++++++++
- .../qcom/iris/iris_hfi_gen1_command.c         | 19 +++++++++++++++++++
- .../qcom/iris/iris_hfi_gen1_defines.h         |  4 ++++
- 3 files changed, 40 insertions(+)
+
+Ported to Linux 7.4-rc5 from the Nura patch stack.
 
 diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
-index ca1545d28b..5a361b76ef 100644
 --- a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
 +++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
 @@ -14,6 +14,22 @@
  #define BITRATE_STEP		100
  
- static struct platform_inst_fw_cap inst_fw_cap_sm8250_dec[] = {
+ static const struct platform_inst_fw_cap inst_fw_cap_sm8250_dec[] = {
 +	{
 +		.cap_id = DISPLAY_DELAY_ENABLE,
 +		.min = 0,
@@ -47,7 +43,7 @@ index ca1545d28b..5a361b76ef 100644
  	{
  		.cap_id = PIPE,
  		/* .max, .min and .value are set via platform data */
-@@ -386,6 +402,7 @@ static const struct platform_inst_fw_cap inst_fw_cap_sm8250_enc[] = {
+@@ -388,6 +404,7 @@
  };
  
  static const u32 sm8250_vdec_input_config_param_default[] = {
@@ -56,10 +52,9 @@ index ca1545d28b..5a361b76ef 100644
  	HFI_PROPERTY_PARAM_UNCOMPRESSED_FORMAT_SELECT,
  	HFI_PROPERTY_PARAM_UNCOMPRESSED_PLANE_ACTUAL_CONSTRAINTS_INFO,
 diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
-index 0c1d742f60..27f5caf186 100644
 --- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
 +++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
-@@ -514,6 +514,10 @@ iris_hfi_gen1_packet_session_set_property(struct hfi_session_set_property_pkt *p
+@@ -514,6 +514,10 @@
  		packet->shdr.hdr.size += sizeof(*fsize);
  		break;
  	}
@@ -70,7 +65,7 @@ index 0c1d742f60..27f5caf186 100644
  	case HFI_PROPERTY_CONFIG_VIDEOCORES_USAGE: {
  		struct hfi_videocores_usage_type *in = pdata, *cu = prop_data;
  
-@@ -1055,6 +1059,19 @@ static int iris_hfi_gen1_set_stride(struct iris_inst *inst, u32 plane)
+@@ -1065,6 +1069,19 @@
  	return hfi_gen1_set_property(inst, ptype, &plane_actual_info, sizeof(plane_actual_info));
  }
  
@@ -90,7 +85,7 @@ index 0c1d742f60..27f5caf186 100644
  static int iris_hfi_gen1_session_set_config_params(struct iris_inst *inst, u32 plane)
  {
  	struct iris_hfi_prop_type_handle const *handler = NULL;
-@@ -1065,6 +1082,8 @@ static int iris_hfi_gen1_session_set_config_params(struct iris_inst *inst, u32 p
+@@ -1075,6 +1092,8 @@
  	int ret;
  
  	static const struct iris_hfi_prop_type_handle vdec_prop_type_handle_inp_arr[] = {
@@ -100,10 +95,9 @@ index 0c1d742f60..27f5caf186 100644
  			iris_hfi_gen1_set_resolution},
  		{HFI_PROPERTY_CONFIG_VIDEOCORES_USAGE,
 diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
-index 4c55626ebc..d96d96ccd1 100644
 --- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
 +++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
-@@ -68,6 +68,10 @@
+@@ -69,6 +69,10 @@
  
  #define HFI_PROPERTY_CONFIG_BUFFER_REQUIREMENTS		0x202001
  

@@ -1,0 +1,269 @@
+Subject: [PATCH] drm/msm, typec: complete mux and HPD initialization in order
+
+Apply the negotiated routing before reporting HPD, and distinguish detection's
+persistent PM reference from successful sink initialization. Preserve the
+EDID retry path and propagate failures from the DP PHY's init callback.
+
+--- a/drivers/usb/typec/altmodes/displayport.c
++++ b/drivers/usb/typec/altmodes/displayport.c
+@@ -232,9 +232,18 @@
+ 				dp->pending_irq_hpd = true;
+ 		}
+ 	} else {
++		/* A previous Configure ACK may have failed to apply the muxes. */
++		if (dp->data.conf != dp->applied_conf || dp->pending_hpd) {
++			ret = dp_altmode_notify(dp);
++			if (ret)
++				return ret;
++		}
++		hpd = hpd && configured;
+ 		drm_connector_oob_hotplug_event(dp->connector_fwnode,
+ 						hpd ? connector_status_connected :
+ 						      connector_status_disconnected);
++		dp->pending_hpd = false;
++		dp->pending_irq_hpd = false;
+ 		dp->hpd = hpd;
+ 		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
+ 		if (hpd && irq_hpd) {
+@@ -248,6 +257,13 @@
+ 
+ static int dp_altmode_configured(struct dp_altmode *dp)
+ {
++	int ret;
++
++	/* AUX transactions may start synchronously in the HPD callback. */
++	ret = dp_altmode_notify(dp);
++	if (ret)
++		return ret;
++
+ 	sysfs_notify(&dp->alt->dev.kobj, "displayport", "configuration");
+ 	sysfs_notify(&dp->alt->dev.kobj, "displayport", "pin_assignment");
+ 	/*
+@@ -255,19 +271,28 @@
+ 	 * DisplayPort driver that it is connected, then we wait until
+ 	 * configuration is complete to signal HPD.
+ 	 */
+-	if (dp->pending_hpd) {
++	if (!DP_CONF_GET_PIN_ASSIGN(dp->data.conf)) {
++		if (dp->hpd)
++			drm_connector_oob_hotplug_event(dp->connector_fwnode,
++							connector_status_disconnected);
++		dp->hpd = false;
++		dp->pending_hpd = false;
++		dp->pending_irq_hpd = false;
++		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
++	} else if (dp->pending_hpd) {
+ 		drm_connector_oob_hotplug_event(dp->connector_fwnode,
+-						connector_status_connected);
++						dp->hpd ? connector_status_connected :
++							  connector_status_disconnected);
+ 		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
+ 		dp->pending_hpd = false;
+-		if (dp->pending_irq_hpd) {
++		if (dp->hpd && dp->pending_irq_hpd) {
+ 			dp->irq_hpd_count++;
+ 			sysfs_notify(&dp->alt->dev.kobj, "displayport", "irq_hpd");
+-			dp->pending_irq_hpd = false;
+-		}
+-	}
+-
+-	return dp_altmode_notify(dp);
++		}
++		dp->pending_irq_hpd = false;
++	}
++
++	return 0;
+ }
+ 
+ static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
+--- a/drivers/gpu/drm/msm/dp/dp_ctrl.c
++++ b/drivers/gpu/drm/msm/dp/dp_ctrl.c
+@@ -2002,7 +2002,7 @@
+ 	msm_dp_write_ahb(ctrl, REG_DP_PHY_CTRL, 0x0);
+ }
+ 
+-void msm_dp_ctrl_phy_init(struct msm_dp_ctrl *msm_dp_ctrl)
++int msm_dp_ctrl_phy_init(struct msm_dp_ctrl *msm_dp_ctrl)
+ {
+ 	struct msm_dp_ctrl_private *ctrl;
+ 	struct phy *phy;
+@@ -2011,7 +2011,7 @@
+ 	phy = ctrl->phy;
+ 
+ 	msm_dp_ctrl_phy_reset(ctrl);
+-	phy_init(phy);
++	return phy_init(phy);
+ }
+ 
+ void msm_dp_ctrl_phy_exit(struct msm_dp_ctrl *msm_dp_ctrl)
+--- a/drivers/gpu/drm/msm/dp/dp_ctrl.h
++++ b/drivers/gpu/drm/msm/dp/dp_ctrl.h
+@@ -41,7 +41,7 @@
+ 
+ void msm_dp_ctrl_reset(struct msm_dp_ctrl *msm_dp_ctrl,
+ 		       struct msm_dp_panel *panel);
+-void msm_dp_ctrl_phy_init(struct msm_dp_ctrl *msm_dp_ctrl);
++int msm_dp_ctrl_phy_init(struct msm_dp_ctrl *msm_dp_ctrl);
+ void msm_dp_ctrl_phy_exit(struct msm_dp_ctrl *msm_dp_ctrl);
+ void msm_dp_ctrl_irq_phy_exit(struct msm_dp_ctrl *msm_dp_ctrl);
+ 
+--- a/drivers/gpu/drm/msm/dp/dp_display.c
++++ b/drivers/gpu/drm/msm/dp/dp_display.c
+@@ -56,6 +56,7 @@
+ 
+ 	struct mutex plugged_lock;
+ 	bool plugged;
++	bool hpd_initialized;
+ 
+ 	struct drm_device *drm_dev;
+ 
+@@ -329,22 +330,26 @@
+  *
+  * Prepare DP PHY for the AUX transactions to succeed.
+  *
+- * Returns: true if this call has initliazed the PHY and false if the PHY has
+- * already been setup beforehand.
++ * Returns: 1 if initialized by this call, 0 if already initialized,
++ * or a negative error code.
+  */
+-static bool msm_dp_display_host_phy_init(struct msm_dp_display_private *dp)
+-{
++static int msm_dp_display_host_phy_init(struct msm_dp_display_private *dp)
++{
++	int ret;
++
+ 	drm_dbg_dp(dp->drm_dev, "type=%d core_init=%d phy_init=%d\n",
+ 		dp->msm_dp_display.connector_type, dp->core_initialized,
+ 		dp->phy_initialized);
+ 
+ 	if (!dp->phy_initialized) {
+-		msm_dp_ctrl_phy_init(dp->ctrl);
++		ret = msm_dp_ctrl_phy_init(dp->ctrl);
++		if (ret)
++			return ret;
+ 		dp->phy_initialized = true;
+-		return true;
+-	}
+-
+-	return false;
++		return 1;
++	}
++
++	return 0;
+ }
+ 
+ static void msm_dp_display_host_phy_exit(struct msm_dp_display_private *dp)
+@@ -418,26 +423,34 @@
+ 
+ 	guard(mutex)(&dp->plugged_lock);
+ 
+-	if (dp->plugged)
++	if (dp->plugged && dp->hpd_initialized)
+ 		return 0;
+ 
+-	ret = pm_runtime_resume_and_get(&pdev->dev);
+-	if (ret) {
+-		DRM_ERROR("failed to pm_runtime_resume\n");
++	/* Detection may already own the persistent connection reference. */
++	if (!dp->plugged) {
++		ret = pm_runtime_resume_and_get(&pdev->dev);
++		if (ret) {
++			DRM_ERROR("failed to pm_runtime_resume\n");
++			return ret;
++		}
++	}
++
++	ret = msm_dp_display_host_phy_init(dp);
++	if (ret < 0) {
++		if (!dp->plugged)
++			pm_runtime_put_sync(&pdev->dev);
+ 		return ret;
+ 	}
++	dp->plugged = true;
+ 
+ 	msm_dp_aux_enable_xfers(dp->aux, true);
+ 
+-	msm_dp_display_host_phy_init(dp);
+-
+ 	ret = msm_dp_display_process_hpd_high(dp);
++	dp->hpd_initialized = !ret;
+ 
+ 	drm_dbg_dp(dp->drm_dev, "After, type=%d sink_count=%d\n",
+ 			dp->msm_dp_display.connector_type,
+ 			dp->link->sink_count);
+-
+-	dp->plugged = true;
+ 
+ 	return ret;
+ };
+@@ -463,6 +476,7 @@
+ 	guard(mutex)(&dp->plugged_lock);
+ 
+ 	dp->panel->video_test = false;
++	dp->hpd_initialized = false;
+ 
+ 	msm_dp_aux_enable_xfers(dp->aux, false);
+ 
+@@ -653,7 +667,9 @@
+ 		return -ENOTCONN;
+ 
+ 	if (!msm_dp_display->power_on) {
+-		msm_dp_display_host_phy_init(dp);
++		rc = msm_dp_display_host_phy_init(dp);
++		if (rc < 0)
++			return rc;
+ 		force_link_train = true;
+ 	}
+ 
+@@ -952,7 +968,12 @@
+ 	}
+ 
+ 	was_plugged = priv->plugged;
+-	phy_deinit = msm_dp_display_host_phy_init(priv);
++	ret = msm_dp_display_host_phy_init(priv);
++	if (ret < 0) {
++		priv->hpd_initialized = false;
++		return status;
++	}
++	phy_deinit = ret > 0;
+ 
+ 	msm_dp_aux_enable_xfers(priv->aux, true);
+ 
+@@ -996,6 +1017,7 @@
+ 	 * lose the state.
+ 	 */
+ 	if (!priv->plugged) {
++		priv->hpd_initialized = false;
+ 		if (phy_deinit) {
+ 			msm_dp_aux_enable_xfers(priv->aux, false);
+ 			msm_dp_display_host_phy_exit(priv);
+@@ -1366,6 +1388,7 @@
+ 	 * The PHY does not keep its setup once the controller is powered
+ 	 * down. System sleep gets here with a sink still plugged in.
+ 	 */
++	dp->hpd_initialized = false;
+ 	msm_dp_display_host_phy_exit(dp);
+ 	if (dp->msm_dp_display.is_edp)
+ 		msm_dp_aux_hpd_disable(dp->aux);
+@@ -1377,6 +1400,7 @@
+ static int msm_dp_pm_runtime_resume(struct device *dev)
+ {
+ 	struct msm_dp_display_private *dp = dev_get_dp_display_private(dev);
++	int ret;
+ 
+ 	/*
+ 	 * for eDP, host cotroller, HPD block and PHY are enabled here
+@@ -1389,7 +1413,12 @@
+ 	msm_dp_display_host_init(dp);
+ 	if (dp->msm_dp_display.is_edp) {
+ 		msm_dp_aux_hpd_enable(dp->aux);
+-		msm_dp_display_host_phy_init(dp);
++		ret = msm_dp_display_host_phy_init(dp);
++		if (ret < 0) {
++			msm_dp_aux_hpd_disable(dp->aux);
++			msm_dp_display_host_deinit(dp);
++			return ret;
++		}
+ 	}
+ 
+ 	enable_irq(dp->irq);

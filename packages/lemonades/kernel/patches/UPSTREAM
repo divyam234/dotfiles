@@ -1,6 +1,6 @@
-# Official Nura SM8250 base for the Lemonades patch series.
+# Upstream base repository and revision for the local lemonades-linux patch series
 
 linux:
-  repository: https://gitlab.nura.eco/soc/qualcomm-sm8250/linux.git
-  revision:   3f9f5f9f75da2e224eabc0272f842ca13a0a8484
-  tag:        sm8250-7.3.0
+  repository: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+  revision:   fe6ff8d5d675c01793b9f051d16055dd4aa75244   # v7.4-rc5
+  tag:        v7.4-rc5

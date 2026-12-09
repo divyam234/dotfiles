@@ -1,24 +1,26 @@
 Subject: [PATCH] DisplayPort reliability, DPU resource cleanup and audio
 
-Patches 0101–0103, 0143–0144, 0146–0147, 0149–0150, 0157–0158 and 0161–0163 from https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial at 246dbe0967e26b9255f3faaa9505f49b4cf98d69. Authors: Jianfeng Liu, Roman Kuraev, Xi Zhang, Dmitry Baryshkov, Joonhoe Kim. 0145 and 0148 already present in base; HDR/HBR3 excluded.
+Port Nura DisplayPort reliability and audio fixes to Linux 7.4-rc5 without reintroducing the removed sm8250_snd_hw_params hook.
+
+Original: nura/0004-displayport-reliability-audio.patch from ef297ae.
+
+Source: https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial/tree/246dbe0967e26b9255f3faaa9505f49b4cf98d69/kernel-patches
 
 diff --git a/drivers/gpu/drm/display/drm_hdmi_audio_helper.c b/drivers/gpu/drm/display/drm_hdmi_audio_helper.c
-index 7d78b02c1..6ca1c7ad0 100644
 --- a/drivers/gpu/drm/display/drm_hdmi_audio_helper.c
 +++ b/drivers/gpu/drm/display/drm_hdmi_audio_helper.c
-@@ -130,6 +130,7 @@ EXPORT_SYMBOL(drm_connector_hdmi_audio_plugged_notify);
- 
- static const struct hdmi_codec_ops drm_connector_hdmi_audio_ops = {
- 	.audio_startup = drm_connector_hdmi_audio_startup,
-+	.hw_params = drm_connector_hdmi_audio_prepare,
- 	.prepare = drm_connector_hdmi_audio_prepare,
+@@ -136,6 +136,7 @@
+ 	 * DISPLAY_PORT_RX port 0x6020) starts the AFE port.
+ 	 */
+ 	.hw_params = drm_connector_hdmi_audio_prepare,
++	.prepare = drm_connector_hdmi_audio_prepare,
  	.audio_shutdown = drm_connector_hdmi_audio_shutdown,
  	.mute_stream = drm_connector_hdmi_audio_mute_stream,
+ 	.get_eld = drm_connector_hdmi_audio_get_eld,
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
-index 1f20695f8..a32c64acd 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
-@@ -133,6 +133,7 @@ enum dpu_enc_rc_states {
+@@ -133,6 +133,7 @@
   * @cur_master:		Pointer to the current master in this mode. Optimization
   *			Only valid after enable. Cleared as disable.
   * @cur_slave:		As above but for the slave encoder.
@@ -26,7 +28,7 @@ index 1f20695f8..a32c64acd 100644
   * @hw_pp:		Handle to the pingpong blocks used for the display. No.
   *			pingpong blocks can be different than num_phys_encs.
   * @hw_cwb:		Handle to the CWB muxes used for concurrent writeback
-@@ -182,6 +183,7 @@ struct dpu_encoder_virt {
+@@ -182,6 +183,7 @@
  	struct dpu_encoder_phys *phys_encs[MAX_PHYS_ENCODERS_PER_VIRTUAL];
  	struct dpu_encoder_phys *cur_master;
  	struct dpu_encoder_phys *cur_slave;
@@ -34,7 +36,7 @@ index 1f20695f8..a32c64acd 100644
  	struct dpu_hw_pingpong *hw_pp[MAX_CHANNELS_PER_ENC];
  	struct dpu_hw_cwb *hw_cwb[MAX_CWB_PER_ENC];
  	struct dpu_hw_dsc *hw_dsc[MAX_CHANNELS_PER_ENC];
-@@ -1156,11 +1158,12 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
+@@ -1156,11 +1158,12 @@
  	struct msm_drm_private *priv;
  	struct dpu_kms *dpu_kms;
  	struct dpu_global_state *global_state;
@@ -48,7 +50,7 @@ index 1f20695f8..a32c64acd 100644
  	int num_cwb = 0;
  	bool is_cwb_encoder;
  	unsigned int dsc_mask = 0;
-@@ -1189,6 +1192,14 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
+@@ -1189,6 +1192,14 @@
  	trace_dpu_enc_mode_set(DRMID(drm_enc));
  
  	/* Query resource that have been reserved in atomic check step. */
@@ -63,7 +65,7 @@ index 1f20695f8..a32c64acd 100644
  	if (is_cwb_encoder) {
  		num_pp = dpu_rm_get_assigned_resources(&dpu_kms->rm, global_state,
  						       drm_enc->crtc,
-@@ -1205,9 +1216,13 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
+@@ -1205,9 +1216,13 @@
  						       ARRAY_SIZE(hw_pp));
  	}
  
@@ -80,7 +82,7 @@ index 1f20695f8..a32c64acd 100644
  	}
  
  	dpu_enc->cwb_mask = cwb_mask;
-@@ -1215,16 +1230,20 @@ static void dpu_encoder_virt_atomic_mode_set(struct drm_encoder *drm_enc,
+@@ -1215,16 +1230,20 @@
  	num_ctl = dpu_rm_get_assigned_resources(&dpu_kms->rm, global_state,
  		drm_enc->crtc, DPU_HW_BLK_CTL, hw_ctl, ARRAY_SIZE(hw_ctl));
  
@@ -105,7 +107,7 @@ index 1f20695f8..a32c64acd 100644
  	}
  
  	dpu_enc->dsc_mask = dsc_mask;
-@@ -1301,7 +1320,7 @@ static void _dpu_encoder_virt_enable_helper(struct drm_encoder *drm_enc)
+@@ -1301,7 +1320,7 @@
  	if (dpu_enc->disp_info.intf_type == INTF_DSI &&
  			!WARN_ON(dpu_enc->num_phys_encs == 0)) {
  		unsigned bpc = dpu_enc->connector->display_info.bpc;
@@ -114,7 +116,7 @@ index 1f20695f8..a32c64acd 100644
  			if (!dpu_enc->hw_pp[i])
  				continue;
  			_dpu_encoder_setup_dither(dpu_enc->hw_pp[i], bpc);
-@@ -2177,42 +2196,37 @@ void dpu_encoder_kickoff(struct drm_encoder *drm_enc)
+@@ -2175,42 +2194,37 @@
  
  static void dpu_encoder_helper_reset_mixers(struct dpu_encoder_phys *phys_enc)
  {
@@ -139,45 +141,50 @@ index 1f20695f8..a32c64acd 100644
 -		hw_mixer[i] = to_dpu_hw_mixer(hw_lm[i]);
 -		if (ctl->ops.update_pending_flush_mixer)
 -			ctl->ops.update_pending_flush_mixer(ctl, hw_mixer[i]->idx);
+-
+-		/* clear all blendstages */
+-		if (ctl->ops.setup_blendstage)
+-			ctl->ops.setup_blendstage(ctl, hw_mixer[i]->idx, NULL);
+-
+-		if (hw_mixer[i]->ops.clear_all_blendstages)
+-			hw_mixer[i]->ops.clear_all_blendstages(hw_mixer[i]);
+-
+-		if (ctl->ops.set_active_lms)
+-			ctl->ops.set_active_lms(ctl, NULL);
+-
+-		if (ctl->ops.set_active_fetch_pipes)
+-			ctl->ops.set_active_fetch_pipes(ctl, NULL);
+-
+-		if (ctl->ops.set_active_pipes)
+-			ctl->ops.set_active_pipes(ctl, NULL);
+-	}
 +	for (i = 0; i < ARRAY_SIZE(dpu_enc->hw_mixer); i++) {
 +		if (dpu_enc->hw_mixer[i]) {
 +			if (ctl->ops.update_pending_flush_mixer)
 +				ctl->ops.update_pending_flush_mixer(ctl, dpu_enc->hw_mixer[i]->idx);
- 
--		/* clear all blendstages */
--		if (ctl->ops.setup_blendstage)
--			ctl->ops.setup_blendstage(ctl, hw_mixer[i]->idx, NULL);
++
 +			/* clear all blendstages */
 +			if (ctl->ops.setup_blendstage)
 +				ctl->ops.setup_blendstage(ctl, dpu_enc->hw_mixer[i]->idx, NULL);
- 
--		if (hw_mixer[i]->ops.clear_all_blendstages)
--			hw_mixer[i]->ops.clear_all_blendstages(hw_mixer[i]);
++
 +			if (dpu_enc->hw_mixer[i]->ops.clear_all_blendstages)
 +				dpu_enc->hw_mixer[i]->ops.clear_all_blendstages(
 +					dpu_enc->hw_mixer[i]);
 +		}
 +	}
- 
--		if (ctl->ops.set_active_lms)
--			ctl->ops.set_active_lms(ctl, NULL);
++
 +	if (ctl->ops.set_active_lms)
 +		ctl->ops.set_active_lms(ctl, NULL);
- 
--		if (ctl->ops.set_active_fetch_pipes)
--			ctl->ops.set_active_fetch_pipes(ctl, NULL);
++
 +	if (ctl->ops.set_active_fetch_pipes)
 +		ctl->ops.set_active_fetch_pipes(ctl, NULL);
- 
--		if (ctl->ops.set_active_pipes)
--			ctl->ops.set_active_pipes(ctl, NULL);
--	}
++
 +	if (ctl->ops.set_active_pipes)
 +		ctl->ops.set_active_pipes(ctl, NULL);
  }
  
  static void dpu_encoder_dsc_pipe_clr(struct dpu_hw_ctl *ctl,
-@@ -2294,8 +2308,10 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
+@@ -2292,8 +2306,10 @@
  		}
  	}
  
@@ -190,7 +197,7 @@ index 1f20695f8..a32c64acd 100644
  
  	if (dpu_enc->cwb_mask)
  		dpu_encoder_helper_phys_setup_cwb(phys_enc, false);
-@@ -2323,8 +2339,8 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
+@@ -2321,8 +2337,8 @@
  		dpu_enc->dsc = NULL;
  	}
  
@@ -202,10 +209,9 @@ index 1f20695f8..a32c64acd 100644
  	intf_cfg.cwb = dpu_enc->cwb_mask;
  
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
-index 45079ee59..111f9dd5e 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
-@@ -538,7 +538,6 @@ static void dpu_encoder_phys_cmd_disable(struct dpu_encoder_phys *phys_enc)
+@@ -538,7 +538,6 @@
  {
  	struct dpu_encoder_phys_cmd *cmd_enc =
  		to_dpu_encoder_phys_cmd(phys_enc);
@@ -213,7 +219,7 @@ index 45079ee59..111f9dd5e 100644
  
  	if (phys_enc->enable_state == DPU_ENC_DISABLED) {
  		DPU_ERROR_CMDENC(cmd_enc, "already disabled\n");
-@@ -566,14 +565,7 @@ static void dpu_encoder_phys_cmd_disable(struct dpu_encoder_phys *phys_enc)
+@@ -566,14 +565,7 @@
  			phys_enc->hw_pp->ops.disable_tearcheck(phys_enc->hw_pp);
  	}
  
@@ -230,10 +236,9 @@ index 45079ee59..111f9dd5e 100644
  	phys_enc->enable_state = DPU_ENC_DISABLED;
  }
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
-index 7e77d88f8..ab7d93fd2 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
-@@ -54,6 +54,8 @@ int dpu_rm_init(struct drm_device *dev,
+@@ -54,6 +54,8 @@
  	memset(rm, 0, sizeof(*rm));
  
  	rm->has_legacy_ctls = (cat->mdss_ver->core_major_ver < 5);
@@ -242,13 +247,14 @@ index 7e77d88f8..ab7d93fd2 100644
  
  	/* Interrogate HW catalog and create tracking items for hw blocks */
  	for (i = 0; i < cat->mixer_count; i++) {
-@@ -504,8 +506,15 @@ static int _dpu_rm_pingpong_next_index(struct dpu_global_state *global_state,
+@@ -544,8 +546,15 @@
  	return -ENAVAIL;
  }
  
 -static int _dpu_rm_pingpong_dsc_check(int dsc_idx, int pp_idx)
+-{
 +static int _dpu_rm_pingpong_dsc_check(struct dpu_rm *rm, int dsc_idx, int pp_idx)
- {
++{
 +	/*
 +	 * On SM8250 (DPU 6.0) a DSC fed from another PINGPONG through the
 +	 * DSC_CTL mux gave the command-mode panel no frames after the first one.
@@ -259,7 +265,7 @@ index 7e77d88f8..ab7d93fd2 100644
  	/*
  	 * DSC with even index must be used with the PINGPONG with even index
  	 * DSC with odd index must be used with the PINGPONG with odd index
-@@ -538,9 +547,13 @@ static int _dpu_rm_dsc_alloc(struct dpu_rm *rm,
+@@ -578,9 +587,13 @@
  		if (pp_idx < 0)
  			return -ENAVAIL;
  
@@ -275,7 +281,7 @@ index 7e77d88f8..ab7d93fd2 100644
  
  		global_state->dsc_to_crtc_id[dsc_idx] = crtc_id;
  		num_dsc++;
-@@ -581,7 +594,7 @@ static int _dpu_rm_dsc_alloc_pair(struct dpu_rm *rm,
+@@ -621,7 +634,7 @@
  		if (pp_idx < 0)
  			return -ENAVAIL;
  
@@ -284,7 +290,7 @@ index 7e77d88f8..ab7d93fd2 100644
  		if (ret) {
  			pp_idx = 0;
  			continue;
-@@ -591,7 +604,7 @@ static int _dpu_rm_dsc_alloc_pair(struct dpu_rm *rm,
+@@ -631,7 +644,7 @@
  		if (pp_idx < 0)
  			return -ENAVAIL;
  
@@ -293,7 +299,7 @@ index 7e77d88f8..ab7d93fd2 100644
  		if (ret) {
  			pp_idx = 0;
  			continue;
-@@ -626,6 +639,8 @@ static int _dpu_rm_reserve_dsc(struct dpu_rm *rm,
+@@ -666,6 +679,8 @@
  	 * 2) DSC pair starts from even index, such as index(0,1), (2,3), etc
  	 * 3) even PINGPONG connects to even DSC
  	 * 4) odd PINGPONG connects to odd DSC
@@ -303,10 +309,9 @@ index 7e77d88f8..ab7d93fd2 100644
  	 *                  +--> pp_idx_1 --> dsc_idx_1
  	 */
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
-index ccd64404f..4981d63bf 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.h
-@@ -25,6 +25,7 @@ struct dpu_global_state;
+@@ -25,6 +25,7 @@
   * @hw_sspp: array of sspp hardware resources
   * @cdm_blk: cdm hardware resource
   * @has_legacy_ctls: DPU uses pre-ACTIVE CTL blocks.
@@ -314,7 +319,7 @@ index ccd64404f..4981d63bf 100644
   */
  struct dpu_rm {
  	struct dpu_hw_blk *pingpong_blks[PINGPONG_MAX - PINGPONG_0];
-@@ -39,6 +40,7 @@ struct dpu_rm {
+@@ -39,6 +40,7 @@
  	struct dpu_hw_sspp *hw_sspp[SSPP_MAX - SSPP_NONE];
  	struct dpu_hw_blk *cdm_blk;
  	bool has_legacy_ctls;
@@ -323,10 +328,9 @@ index ccd64404f..4981d63bf 100644
  
  struct dpu_rm_sspp_requirements {
 diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
-index 4dcbd9b99..5ddb05e6d 100644
 --- a/drivers/gpu/drm/msm/dp/dp_display.c
 +++ b/drivers/gpu/drm/msm/dp/dp_display.c
-@@ -411,6 +411,9 @@ static int msm_dp_hpd_plug_handle(struct msm_dp_display_private *dp)
+@@ -418,6 +418,9 @@
  
  	guard(mutex)(&dp->plugged_lock);
  
@@ -336,7 +340,7 @@ index 4dcbd9b99..5ddb05e6d 100644
  	ret = pm_runtime_resume_and_get(&pdev->dev);
  	if (ret) {
  		DRM_ERROR("failed to pm_runtime_resume\n");
-@@ -896,6 +899,7 @@ enum drm_connector_status msm_dp_bridge_detect(struct drm_bridge *bridge,
+@@ -905,6 +908,7 @@
  	u8 dpcd[DP_RECEIVER_CAP_SIZE];
  	struct drm_dp_desc desc;
  	bool phy_deinit;
@@ -344,7 +348,7 @@ index 4dcbd9b99..5ddb05e6d 100644
  	int ret;
  
  	dp = to_dp_bridge(bridge)->msm_dp_display;
-@@ -903,12 +907,14 @@ enum drm_connector_status msm_dp_bridge_detect(struct drm_bridge *bridge,
+@@ -912,12 +916,14 @@
  	priv = container_of(dp, struct msm_dp_display_private, msm_dp_display);
  
  	guard(mutex)(&priv->plugged_lock);
@@ -360,7 +364,7 @@ index 4dcbd9b99..5ddb05e6d 100644
  	phy_deinit = msm_dp_display_host_phy_init(priv);
  
  	msm_dp_aux_enable_xfers(priv->aux, true);
-@@ -958,7 +964,10 @@ enum drm_connector_status msm_dp_bridge_detect(struct drm_bridge *bridge,
+@@ -967,7 +973,10 @@
  			msm_dp_display_host_phy_exit(priv);
  		}
  
@@ -372,7 +376,7 @@ index 4dcbd9b99..5ddb05e6d 100644
  	}
  
  	return status;
-@@ -1279,10 +1288,13 @@ static int msm_dp_pm_runtime_suspend(struct device *dev)
+@@ -1325,10 +1334,13 @@
  
  	disable_irq(dp->irq);
  
@@ -390,10 +394,9 @@ index 4dcbd9b99..5ddb05e6d 100644
  
  	return 0;
 diff --git a/drivers/gpu/drm/msm/dp/dp_panel.c b/drivers/gpu/drm/msm/dp/dp_panel.c
-index e76dad0f6..55bb9d364 100644
 --- a/drivers/gpu/drm/msm/dp/dp_panel.c
 +++ b/drivers/gpu/drm/msm/dp/dp_panel.c
-@@ -101,6 +101,7 @@ static int msm_dp_panel_read_dpcd(struct msm_dp_panel *msm_dp_panel)
+@@ -195,6 +195,7 @@
  
  	msm_dp_panel->vsc_sdp_supported = drm_dp_vsc_sdp_supported(panel->aux, dpcd);
  	link_info = &msm_dp_panel->link_info;
@@ -402,10 +405,9 @@ index e76dad0f6..55bb9d364 100644
  	major = (link_info->revision >> 4) & 0x0f;
  	minor = link_info->revision & 0x0f;
 diff --git a/sound/soc/qcom/qdsp6/q6afe-dai.c b/sound/soc/qcom/qdsp6/q6afe-dai.c
-index 920345609..4db1974af 100644
 --- a/sound/soc/qcom/qdsp6/q6afe-dai.c
 +++ b/sound/soc/qcom/qdsp6/q6afe-dai.c
-@@ -397,6 +397,7 @@ static int q6afe_dai_prepare(struct snd_pcm_substream *substream,
+@@ -397,6 +397,7 @@
  			dev_err(dai->dev, "fail to close AFE port (%d)\n", rc);
  			return rc;
  		}
@@ -413,7 +415,7 @@ index 920345609..4db1974af 100644
  	}
  
  	switch (dai->id) {
-@@ -438,6 +439,10 @@ static int q6afe_dai_prepare(struct snd_pcm_substream *substream,
+@@ -438,12 +439,72 @@
  		return -EINVAL;
  	}
  
@@ -424,10 +426,13 @@ index 920345609..4db1974af 100644
  	rc = q6afe_port_start(dai_data->port[dai->id]);
  	if (rc < 0) {
  		dev_err(dai->dev, "fail to start AFE port %x\n", dai->id);
-@@ -448,6 +453,62 @@ static int q6afe_dai_prepare(struct snd_pcm_substream *substream,
- 	return 0;
- }
- 
+ 		return rc;
+ 	}
+ 	dai_data->is_port_started[dai->id] = true;
++
++	return 0;
++}
++
 +/*
 + * On SM8250 the DSP takes q6afe's whole command timeout to answer the start of
 + * the DisplayPort port while no stream runs on the link. Userspace opens and
@@ -480,14 +485,10 @@ index 920345609..4db1974af 100644
 +		return ret;
 +
 +	dai_data->is_port_started[dai->id] = false;
-+
-+	return 0;
-+}
-+
- static int q6slim_set_channel_map(struct snd_soc_dai *dai,
- 				  unsigned int tx_num,
- 				  const unsigned int *tx_slot,
-@@ -731,6 +792,8 @@ static const struct snd_soc_dai_ops q6hdmi_ops = {
+ 
+ 	return 0;
+ }
+@@ -731,6 +792,8 @@
  	.remove			= msm_dai_q6_dai_remove,
  	.prepare		= q6afe_dai_prepare,
  	.hw_params		= q6hdmi_hw_params,
@@ -497,10 +498,9 @@ index 920345609..4db1974af 100644
  };
  
 diff --git a/sound/soc/qcom/qdsp6/q6asm-dai.c b/sound/soc/qcom/qdsp6/q6asm-dai.c
-index 4f09fdd40..1c0326db9 100644
 --- a/sound/soc/qcom/qdsp6/q6asm-dai.c
 +++ b/sound/soc/qcom/qdsp6/q6asm-dai.c
-@@ -349,6 +349,7 @@ static int q6asm_dai_trigger(struct snd_soc_component *component,
+@@ -352,6 +352,7 @@
  	case SNDRV_PCM_TRIGGER_STOP:
  		ret = q6asm_cmd_nowait(prtd->audio_client, prtd->stream_id,
  				       CMD_EOS);
@@ -509,10 +509,9 @@ index 4f09fdd40..1c0326db9 100644
  	case SNDRV_PCM_TRIGGER_SUSPEND:
  	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
 diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
-index 33f9969bc..3de19b360 100644
 --- a/sound/soc/qcom/sm8250.c
 +++ b/sound/soc/qcom/sm8250.c
-@@ -253,12 +253,39 @@ static int sm8250_snd_hw_free(struct snd_pcm_substream *substream)
+@@ -171,11 +171,38 @@
  	return qcom_snd_sdw_hw_free(substream, &data->stream_prepared[cpu_dai->id]);
  }
  
@@ -545,14 +544,13 @@ index 33f9969bc..3de19b360 100644
  static const struct snd_soc_ops sm8250_be_ops = {
  	.startup = sm8250_snd_startup,
  	.shutdown = qcom_snd_sdw_shutdown,
- 	.hw_params = sm8250_snd_hw_params,
  	.hw_free = sm8250_snd_hw_free,
  	.prepare = sm8250_snd_prepare,
 +	.trigger = sm8250_snd_trigger,
  };
  
  static void sm8250_add_be_ops(struct snd_soc_card *card)
-@@ -272,6 +299,14 @@ static void sm8250_add_be_ops(struct snd_soc_card *card)
+@@ -189,6 +216,14 @@
  			link->exit = sm8250_snd_exit;
  			link->be_hw_params_fixup = sm8250_be_hw_params_fixup;
  			link->ops = &sm8250_be_ops;

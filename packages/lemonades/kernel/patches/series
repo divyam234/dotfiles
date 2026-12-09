@@ -1,21 +1,42 @@
-nura/0001-lemonades-board.patch
-nura/0002-usbc-dp-role-switch.patch
-nura/0003-mp2650-charger-otg.patch
-nura/0004-displayport-reliability-audio.patch
-nura/0005-lpass-rejected-clock-vote.patch
-nura/0006-displayport-frame-completion-debugfs.patch
-nura/0007-displayport-retry-edid.patch
+lemonades/0001-arm64-dts-qcom-add-oneplus-lemonades.patch
+lemonades/0002-drm-panel-add-samsung-amb655x.patch
+lemonades/0003-input-touchscreen-add-synaptics-s3908.patch
+lemonades/0004-drm-msm-dsi-skip-link-clk-when-active.patch
+lemonades/0005-drm-msm-optional-gpu-regulators.patch
+lemonades/0006-soundwire-qcom-dt-port-override.patch
+lemonades/0007-ASoC-qdsp6-handle-lpass-responses.patch
+lemonades/0008-ASoC-lpass-macros-fix-regcache-defaults.patch
+lemonades/0009-usb-typec-qcom-demote-tx-sig-log.patch
+lemonades/0010-ASoC-codecs-add-tfa987x-amplifier-driver.patch
+lemonades/0011-arm64-dts-qcom-sm8250-add-q6usbdai-and-fastrpc-cma.patch
+lemonades/0012-misc-fastrpc-revert-client-id-regressions.patch
+lemonades/0013-drm-msm-dpu-prefer-upper-lms-for-non-dsc.patch
+lemonades/0014-drm-display-hdmi-audio-configure-from-hw_params.patch
+lemonades/0015-power-supply-add-mps-mp2650-charge-limit-driver.patch
+lemonades/0016-bus-mhi-add-sdx55-sahara-and-efs-pipes.patch
+lemonades/0017-bus-mhi-pci_generic-add-sdx55m-modem-profile.patch
+lemonades/0018-pci-dwc-map-sm8250-pcie2-msi-in-iommu.patch
+lemonades/0019-phy-qcom-qmp-combo-hold-runtime-pm-reference.patch
 
-# FastRPC already uses current->tgid for the on-wire client ID in the Nura base.
-
-# https://github.com/radxa-pkg/qcom-va-driver/tree/3392309c00ac7bbae5911f8691c99a3e11535ad5/patches
+# qcom-va-driver v1.2.0 (38b59e5ed90dc64520ac550f05f6230e48d9f441)
 iris-vaapi/0001-media-iris-support-decode-order-output-on-HFI-gen2.patch
 iris-vaapi/0002-media-iris-allow-larger-capture-buffer-pools-on-HFI-.patch
 iris-vaapi/0003-media-iris-Add-deblocking-filter-controls-for-HFI-ge.patch
 iris-vaapi/0004-media-iris-Preserve-timestamps-on-error-buffers.patch
 iris-vaapi/0005-media-iris-Recycle-decoder-buffers-for-non-display-p.patch
 
-# https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial/tree/246dbe0967e26b9255f3faaa9505f49b4cf98d69/kernel-patches
+lemonades/0024-remoteproc-qcom-lemonades-defer-dsp-autoboot.patch
+# Nura USB-C, display and audio changes adapted to 7.4-rc5.
+lemonades/0020-usbc-dp-role-switch.patch
+lemonades/0021-displayport-reliability-audio.patch
+lemonades/0022-displayport-frame-completion-debugfs.patch
+lemonades/0023-displayport-retry-edid.patch
+
+# Follow-up fixes from the 7.4 driver review.
+lemonades/0025-phy-qcom-qmp-handle-reconfiguration-errors.patch
+lemonades/0026-displayport-complete-mux-and-hpd-initialization.patch
+
+# Additional Iris HFI Gen1 improvements from the Nura stack.
 iris-vaapi/0226-media-iris-encode-the-requested-size-not-the-aligned.patch
 iris-vaapi/0227-media-iris-fix-SM8250-VP9-firmware-session-and-buffe.patch
 iris-vaapi/0229-media-iris-support-decoder-display-delay-controls-on.patch

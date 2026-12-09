@@ -42,7 +42,7 @@ index 29a0b6a09a55..1abf4d03e01e 100644
 +		return DISPLAY_DELAY;
  	case V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME:
  		return REQUEST_SYNC_FRAME;
- 	default:
+ 	case V4L2_CID_MPEG_VIDEO_MULTI_SLICE_MODE:
 @@ -299,6 +303,10 @@ static u32 iris_get_v4l2_id(enum platform_inst_fw_cap_type cap_id)
  		return V4L2_CID_MPEG_VIDEO_HEVC_HIER_CODING_L4_BR;
  	case LAYER5_BITRATE_HEVC:
@@ -53,7 +53,7 @@ index 29a0b6a09a55..1abf4d03e01e 100644
 +		return V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY;
  	case REQUEST_SYNC_FRAME:
  		return V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME;
- 	default:
+ 	case SLICE_MODE:
 diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
 index 3b8fbefb8b93..182b2a6b6de7 100644
 --- a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
@@ -166,9 +166,9 @@ index a193c8a1b445..a4422b09050d 100644
 --- a/drivers/media/platform/qcom/iris/iris_platform_common.h
 +++ b/drivers/media/platform/qcom/iris/iris_platform_common.h
 @@ -187,6 +187,8 @@ enum platform_inst_fw_cap_type {
- 	LAYER5_BITRATE_HEVC,
- 	REQUEST_SYNC_FRAME,
- 	TIME_DELTA_BASED_RC,
+ 	SLICE_MODE,
+ 	SLICE_MAX_BYTES,
+ 	SLICE_MAX_MB,
 +	DISPLAY_DELAY_ENABLE,
 +	DISPLAY_DELAY,
  	INST_FW_CAP_MAX,

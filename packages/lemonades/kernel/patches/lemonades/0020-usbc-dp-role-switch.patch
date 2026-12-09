@@ -1,12 +1,15 @@
-Subject: [PATCH] USB-C DP PHY and power-role switching
+Subject: [PATCH] USB-C DP PHY and power-role switching for Linux 7.4-rc5
 
-Roman Kuraev's patches 0088–0094, 0097–0098, from https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial at 246dbe0967e26b9255f3faaa9505f49b4cf98d69. TCPM reset context adapted to Nura 7.3.
+Port Nura 7.3 USB-C fixes (Roman Kuraev's 0088-0094, 0097-0098); retain upstream USB4 support, existing runtime PM guards and FSA4480 routing.
+
+Original: nura/0002-usbc-dp-role-switch.patch from ef297ae.
+
+Source: https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial/tree/246dbe0967e26b9255f3faaa9505f49b4cf98d69/kernel-patches
 
 diff --git a/Documentation/devicetree/bindings/usb/snps,dwc3.yaml b/Documentation/devicetree/bindings/usb/snps,dwc3.yaml
-index 4380bb6fa..1f3f9efd8 100644
 --- a/Documentation/devicetree/bindings/usb/snps,dwc3.yaml
 +++ b/Documentation/devicetree/bindings/usb/snps,dwc3.yaml
-@@ -16,6 +16,7 @@ description:
+@@ -16,6 +16,7 @@
  
  allOf:
    - $ref: snps,dwc3-common.yaml#
@@ -15,7 +18,6 @@ index 4380bb6fa..1f3f9efd8 100644
  properties:
    compatible:
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
-index c39ced168..bb2a1c911 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
 @@ -15,6 +15,7 @@
@@ -24,17 +26,17 @@ index c39ced168..bb2a1c911 100644
  #include <linux/phy/phy.h>
 +#include <linux/phy/phy-qcom-qmp.h>
  #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
  #include <linux/regulator/consumer.h>
- #include <linux/reset.h>
-@@ -82,6 +83,7 @@ enum qmpphy_mode {
+@@ -88,6 +89,7 @@
  	QMPPHY_MODE_USB3DP = 0,
  	QMPPHY_MODE_DP_ONLY,
  	QMPPHY_MODE_USB3_ONLY,
 +	QMPPHY_MODE_SAFE,
+ 	/* USB4 QMPPHY mode refers to both USB4 and TBT3 */
+ 	QMPPHY_MODE_USB4,
  };
- 
- /* set of registers with offsets different per-PHY */
-@@ -2585,6 +2587,10 @@ struct qmp_combo {
+@@ -2626,6 +2628,10 @@
  	struct regulator_bulk_data *vregs;
  
  	struct mutex phy_mutex;
@@ -45,7 +47,7 @@ index c39ced168..bb2a1c911 100644
  	int init_count;
  	enum qmpphy_mode qmpphy_mode;
  
-@@ -4072,6 +4078,11 @@ static int qmp_combo_com_init(struct qmp_combo *qmp, bool force)
+@@ -4173,6 +4179,11 @@
  	writel(val, com + QPHY_V3_DP_COM_TYPEC_CTRL);
  
  	switch (qmp->qmpphy_mode) {
@@ -57,19 +59,19 @@ index c39ced168..bb2a1c911 100644
  	case QMPPHY_MODE_USB3DP:
  		writel(USB3_MODE | DP_MODE, com + QPHY_V3_DP_COM_PHY_MODE_CTRL);
  
-@@ -4229,6 +4240,11 @@ static int qmp_combo_usb_power_on(struct phy *phy)
+@@ -4347,6 +4358,11 @@
  	unsigned int val;
  	int ret;
  
-+	/* Four-lane DP holds USB3 in reset; common clocks still serve USB2. */
++	/* SAFE and four-lane DP keep the USB3 PCS in reset. */
 +	if (qmp->qmpphy_mode == QMPPHY_MODE_DP_ONLY ||
 +	    qmp->qmpphy_mode == QMPPHY_MODE_SAFE)
 +		return 0;
 +
- 	qmp_configure(qmp->dev, serdes, cfg->serdes_tbl, cfg->serdes_tbl_num);
- 
- 	/* Tx, Rx, and PCS configurations */
-@@ -4258,16 +4274,10 @@ static int qmp_combo_usb_power_on(struct phy *phy)
+ 	if (qmp->qmpphy_mode == QMPPHY_MODE_USB4) {
+ 		pcs = qmp->usb4_pcs;
+ 		serdes = qmp->usb4_serdes;
+@@ -4406,16 +4422,10 @@
  	status = pcs + cfg->regs[QPHY_PCS_STATUS];
  	ret = readl_poll_timeout(status, val, !(val & PHYSTATUS), 200,
  			PHY_INIT_COMPLETE_TIMEOUT);
@@ -83,26 +85,28 @@ index c39ced168..bb2a1c911 100644
 -
 -err_disable_pipe_clk:
 -	clk_disable_unprepare(qmp->pipe_clk);
- 
+-
++
 +	/* The common init/exit paths own the shared pipe clock. */
  	return ret;
  }
  
-@@ -4276,6 +4286,10 @@ static int qmp_combo_usb_power_off(struct phy *phy)
+@@ -4424,6 +4434,10 @@
  	struct qmp_combo *qmp = phy_get_drvdata(phy);
  	const struct qmp_phy_cfg *cfg = qmp->cfg;
- 
+ 	void __iomem *pcs = qmp->pcs;
++
 +	if (qmp->qmpphy_mode == QMPPHY_MODE_DP_ONLY ||
 +	    qmp->qmpphy_mode == QMPPHY_MODE_SAFE)
 +		return 0;
-+
- 	/* PHY reset */
- 	qphy_setbits(qmp->pcs, cfg->regs[QPHY_SW_RESET], SW_RESET);
  
-@@ -4360,6 +4374,40 @@ static const struct phy_ops qmp_combo_dp_phy_ops = {
+ 	if (qmp->usb4_init_count)
+ 		pcs = qmp->usb4_pcs;
+@@ -4649,6 +4663,40 @@
+ 	.exit		= qmp_combo_dp_exit,
  	.owner		= THIS_MODULE,
  };
- 
++
 +int qcom_qmp_usb_reconfig_register(struct phy *phy,
 +		const struct qcom_qmp_usb_reconfig_ops *ops, void *data)
 +{
@@ -136,11 +140,10 @@ index c39ced168..bb2a1c911 100644
 +	qmp->usb_reconfig_data = NULL;
 +}
 +EXPORT_SYMBOL_GPL(qcom_qmp_usb_reconfig_unregister);
-+
+ 
  static void qmp_combo_enable_autonomous_mode(struct qmp_combo *qmp)
  {
- 	const struct qmp_phy_cfg *cfg = qmp->cfg;
-@@ -4773,10 +4821,9 @@ static int qmp_combo_register_clocks(struct qmp_combo *qmp, struct device_node *
+@@ -5068,10 +5116,9 @@
  }
  
  #if IS_ENABLED(CONFIG_TYPEC)
@@ -151,21 +154,22 @@ index c39ced168..bb2a1c911 100644
 -	struct qmp_combo *qmp = typec_switch_get_drvdata(sw);
  	const struct qmp_phy_cfg *cfg = qmp->cfg;
  
- 	if (orientation == qmp->orientation || orientation == TYPEC_ORIENTATION_NONE)
-@@ -4801,9 +4848,8 @@ static int qmp_combo_typec_switch_set(struct typec_switch_dev *sw,
+ 	if (qmp->qmpphy_mode == QMPPHY_MODE_USB4) {
+@@ -5103,9 +5150,8 @@
  	return 0;
  }
  
 -static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_state *state)
-+static int qmp_combo_set_mux(struct qmp_combo *qmp, struct typec_mux_state *state)
- {
+-{
 -	struct qmp_combo *qmp = typec_mux_get_drvdata(mux);
- 	const struct qmp_phy_cfg *cfg = qmp->cfg;
++static int qmp_combo_set_mux(struct qmp_combo *qmp, struct typec_mux_state *state)
++{
  	enum qmpphy_mode new_mode;
  	unsigned int svid;
-@@ -4815,7 +4861,11 @@ static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_s
- 	else
- 		svid = 0;
+ 
+@@ -5139,7 +5185,11 @@
+ 	if (svid == USB_TYPEC_TBT_SID || (!state->alt && state->mode == TYPEC_MODE_USB4))
+ 		return 0;
  
 -	if (svid == USB_TYPEC_DP_SID) {
 +	if (state->mode == TYPEC_STATE_SAFE) {
@@ -176,59 +180,28 @@ index c39ced168..bb2a1c911 100644
  		switch (state->mode) {
  		/* DP Only */
  		case TYPEC_DP_STATE_C:
-@@ -4843,6 +4893,10 @@ static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_s
+@@ -5167,17 +5217,71 @@
  	}
  
  	if (qmp->qmpphy_mode != QMPPHY_MODE_USB3_ONLY && qmp->dp_powered_on) {
-+		/* Reject changes to an established session before reconfiguring its peer. */
-+		if (svid == USB_TYPEC_DP_SID && state->mode == TYPEC_STATE_SAFE &&
-+		    state->data)
++		if (svid == USB_TYPEC_DP_SID && state->mode == TYPEC_STATE_SAFE && state->data)
 +			return -EBUSY;
  		dev_dbg(qmp->dev, "typec_mux_set: DP PHY is still in use, delaying switch\n");
  		return 0;
  	}
-@@ -4850,8 +4904,6 @@ static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_s
- 	dev_dbg(qmp->dev, "typec_mux_set: switching from qmpphy mode %d to %d\n",
- 		qmp->qmpphy_mode, new_mode);
  
--	qmp->qmpphy_mode = new_mode;
--
- 	if (qmp->init_count) {
- 		if (qmp->usb_init_count)
- 			qmp_combo_usb_power_off(qmp->usb_phy);
-@@ -4861,29 +4913,75 @@ static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_s
- 
- 		qmp_combo_com_exit(qmp, true);
- 
--		/* Now everything's powered down, power up the right PHYs */
-+		/* Now everything's powered down, power up the right PHYs. */
+ 	/* The mux still receives Type-C events, even if all PHYs are uninitialized */
+-	if (!qmp->init_count)
++	if (!qmp->init_count) {
 +		qmp->qmpphy_mode = new_mode;
- 		qmp_combo_com_init(qmp, true);
+ 		return 0;
++	}
  
--		if (new_mode == QMPPHY_MODE_DP_ONLY) {
--			if (qmp->usb_init_count)
--				qmp->usb_init_count--;
--		}
--
--		if (new_mode == QMPPHY_MODE_USB3DP || new_mode == QMPPHY_MODE_USB3_ONLY) {
-+		/* Mode changes do not acquire or release PHY consumer references. */
-+		if (qmp->usb_init_count)
- 			qmp_combo_usb_power_on(qmp->usb_phy);
--			if (!qmp->usb_init_count)
--				qmp->usb_init_count++;
--		}
+ 	guard(pm_runtime_active)(qmp->dev);
  
- 		if (new_mode == QMPPHY_MODE_DP_ONLY || new_mode == QMPPHY_MODE_USB3DP) {
- 			if (qmp->dp_init_count)
- 				cfg->dp_aux_init(qmp);
- 		}
-+	} else {
-+		qmp->qmpphy_mode = new_mode;
- 	}
- 
- 	return 0;
- }
- 
+ 	return qmp_combo_reconfigure_phy(qmp, new_mode);
++}
++
 +/* These guards run outside phy_mutex: resume can initialize the USB PHY. */
 +static int qmp_combo_reconfig_begin(struct qmp_combo *qmp)
 +{
@@ -277,12 +250,10 @@ index c39ced168..bb2a1c911 100644
 +	ret = qmp_combo_set_mux(qmp, state);
 +	qmp_combo_reconfig_end(qmp);
 +	return ret;
-+}
-+
+ }
+ 
  static void qmp_combo_typec_switch_unregister(void *data)
- {
- 	struct qmp_combo *qmp = data;
-@@ -5218,6 +5316,7 @@ static int qmp_combo_probe(struct platform_device *pdev)
+@@ -5525,6 +5629,7 @@
  		return -EINVAL;
  
  	mutex_init(&qmp->phy_mutex);
@@ -291,10 +262,9 @@ index c39ced168..bb2a1c911 100644
  	ret = qmp_combo_reset_init(qmp);
  	if (ret)
 diff --git a/drivers/usb/dwc3/Kconfig b/drivers/usb/dwc3/Kconfig
-index 18169727a..282f366de 100644
 --- a/drivers/usb/dwc3/Kconfig
 +++ b/drivers/usb/dwc3/Kconfig
-@@ -132,6 +132,7 @@ config USB_DWC3_QCOM
+@@ -132,6 +132,7 @@
  	depends on ARCH_QCOM || COMPILE_TEST
  	depends on EXTCON || !EXTCON
  	depends on OF
@@ -303,7 +273,6 @@ index 18169727a..282f366de 100644
  	help
  	  Some Qualcomm SoCs use DesignWare Core IP for USB2/3
 diff --git a/drivers/usb/dwc3/dwc3-qcom-legacy.c b/drivers/usb/dwc3/dwc3-qcom-legacy.c
-index d3fad0fcf..b13c5156d 100644
 --- a/drivers/usb/dwc3/dwc3-qcom-legacy.c
 +++ b/drivers/usb/dwc3/dwc3-qcom-legacy.c
 @@ -17,12 +17,17 @@
@@ -324,7 +293,7 @@ index d3fad0fcf..b13c5156d 100644
  
  /* USB QSCRATCH Hardware registers */
  #define QSCRATCH_HS_PHY_CTRL			0x10
-@@ -88,6 +93,14 @@ struct dwc3_qcom {
+@@ -88,6 +93,14 @@
  	enum usb_dr_mode	mode;
  	bool			is_suspended;
  	bool			pm_suspended;
@@ -339,7 +308,7 @@ index d3fad0fcf..b13c5156d 100644
  	struct icc_path		*icc_path_ddr;
  	struct icc_path		*icc_path_apps;
  };
-@@ -459,6 +472,8 @@ static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
+@@ -459,6 +472,8 @@
  	return 0;
  }
  
@@ -348,7 +317,7 @@ index d3fad0fcf..b13c5156d 100644
  static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
  {
  	int ret;
-@@ -490,6 +505,11 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
+@@ -490,6 +505,11 @@
  				  PWR_EVNT_LPM_IN_L2_MASK | PWR_EVNT_LPM_OUT_L2_MASK);
  	}
  
@@ -360,14 +329,15 @@ index d3fad0fcf..b13c5156d 100644
  	qcom->is_suspended = false;
  
  	return 0;
-@@ -514,21 +534,177 @@ static irqreturn_t qcom_dwc3_resume_irq(int irq, void *data)
+@@ -514,21 +534,177 @@
  	return IRQ_HANDLED;
  }
  
 -static void dwc3_qcom_select_utmi_clk(struct dwc3_qcom *qcom)
-+static void dwc3_qcom_select_utmi_clk(struct dwc3_qcom *qcom, bool utmi)
- {
+-{
 -	/* Configure dwc3 to use UTMI clock as PIPE clock not present */
++static void dwc3_qcom_select_utmi_clk(struct dwc3_qcom *qcom, bool utmi)
++{
  	dwc3_qcom_setbits(qcom->qscratch_base, QSCRATCH_GENERAL_CFG,
  			  PIPE_UTMI_CLK_DIS);
  
@@ -542,15 +512,15 @@ index d3fad0fcf..b13c5156d 100644
  }
  
  static int dwc3_qcom_request_irq(struct dwc3_qcom *qcom, int irq,
-@@ -736,7 +912,6 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+@@ -735,7 +911,6 @@
  	struct device		*dev = &pdev->dev;
  	struct dwc3_qcom	*qcom;
  	int			ret, i;
 -	bool			ignore_pipe_clk;
  	bool			wakeup_source;
  
- 	qcom = devm_kzalloc(&pdev->dev, sizeof(*qcom), GFP_KERNEL);
-@@ -745,6 +920,7 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+ 	qcom = devm_kzalloc_obj(&pdev->dev, *qcom);
+@@ -744,6 +919,7 @@
  
  	platform_set_drvdata(pdev, qcom);
  	qcom->dev = &pdev->dev;
@@ -558,7 +528,7 @@ index d3fad0fcf..b13c5156d 100644
  
  	qcom->resets = devm_reset_control_array_get_optional_exclusive(dev);
  	if (IS_ERR(qcom->resets)) {
-@@ -788,10 +964,10 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+@@ -787,10 +963,10 @@
  	 * Disable pipe_clk requirement if specified. Used when dwc3
  	 * operates without SSPHY and only HS/FS/LS modes are supported.
  	 */
@@ -572,21 +542,21 @@ index d3fad0fcf..b13c5156d 100644
  
  	ret = dwc3_qcom_of_register_core(pdev);
  	if (ret) {
-@@ -823,6 +999,13 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+@@ -821,6 +997,13 @@
+ 	pm_runtime_set_active(dev);
  	pm_runtime_enable(dev);
  	pm_runtime_forbid(dev);
- 
++
 +	ret = dwc3_qcom_mux_register(qcom);
 +	if (ret) {
 +		pm_runtime_disable(dev);
 +		pm_runtime_allow(dev);
 +		goto interconnect_exit;
 +	}
-+
+ 
  	return 0;
  
- interconnect_exit:
-@@ -847,6 +1030,10 @@ static void dwc3_qcom_remove(struct platform_device *pdev)
+@@ -846,6 +1029,10 @@
  	struct device *dev = &pdev->dev;
  	int i;
  
@@ -597,7 +567,7 @@ index d3fad0fcf..b13c5156d 100644
  	of_platform_depopulate(&pdev->dev);
  	platform_device_put(qcom->dwc3);
  
-@@ -869,13 +1056,12 @@ static int __maybe_unused dwc3_qcom_pm_suspend(struct device *dev)
+@@ -868,13 +1055,12 @@
  	bool wakeup = device_may_wakeup(dev);
  	int ret;
  
@@ -615,7 +585,7 @@ index d3fad0fcf..b13c5156d 100644
  }
  
  static int __maybe_unused dwc3_qcom_pm_resume(struct device *dev)
-@@ -884,10 +1070,12 @@ static int __maybe_unused dwc3_qcom_pm_resume(struct device *dev)
+@@ -883,10 +1069,12 @@
  	bool wakeup = device_may_wakeup(dev);
  	int ret;
  
@@ -630,10 +600,9 @@ index d3fad0fcf..b13c5156d 100644
  
  	return 0;
 diff --git a/drivers/usb/typec/altmodes/displayport.c b/drivers/usb/typec/altmodes/displayport.c
-index 51c92dd88..7d0799d73 100644
 --- a/drivers/usb/typec/altmodes/displayport.c
 +++ b/drivers/usb/typec/altmodes/displayport.c
-@@ -60,6 +60,7 @@ enum dp_state {
+@@ -60,6 +60,7 @@
  
  struct dp_altmode {
  	struct typec_displayport_data data;
@@ -641,7 +610,7 @@ index 51c92dd88..7d0799d73 100644
  	struct typec_displayport_data data_prime;
  
  	enum dp_state state;
-@@ -81,7 +82,7 @@ struct dp_altmode {
+@@ -81,7 +82,7 @@
  	struct typec_altmode *plug_prime;
  };
  
@@ -650,10 +619,12 @@ index 51c92dd88..7d0799d73 100644
  {
  	unsigned long conf;
  	u8 state;
-@@ -96,6 +97,50 @@ static int dp_altmode_notify(struct dp_altmode *dp)
- 	return typec_altmode_notify(dp->alt, conf, &dp->data);
- }
+@@ -94,6 +95,50 @@
+ 	}
  
+ 	return typec_altmode_notify(dp->alt, conf, &dp->data);
++}
++
 +/* A later mux may reject SAFE after an earlier mux has already changed. */
 +static void dp_altmode_restore(struct dp_altmode *dp)
 +{
@@ -696,12 +667,10 @@ index 51c92dd88..7d0799d73 100644
 +		dp_altmode_restore(dp);
 +
 +	return ret;
-+}
-+
+ }
+ 
  static int dp_altmode_configure(struct dp_altmode *dp, u8 con)
- {
- 	u8 pin_assign = 0;
-@@ -235,16 +280,18 @@ static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
+@@ -235,16 +280,18 @@
  		return svdm_version;
  
  	header = DP_HEADER(dp, svdm_version, DP_CMD_CONFIGURE);
@@ -722,7 +691,7 @@ index 51c92dd88..7d0799d73 100644
  
  	return ret;
  }
-@@ -253,13 +300,25 @@ static int dp_altmode_configure_vdm_cable(struct dp_altmode *dp, u32 conf)
+@@ -253,13 +300,25 @@
  {
  	int svdm_version = typec_altmode_get_cable_svdm_version(dp->plug_prime);
  	u32 header;
@@ -740,16 +709,17 @@ index 51c92dd88..7d0799d73 100644
 +	}
 +
  	header = DP_HEADER(dp, svdm_version, DP_CMD_CONFIGURE);
+-
+-	return typec_cable_altmode_vdm(dp->plug_prime, TYPEC_PLUG_SOP_P, header, &conf, 2);
 +	ret = typec_cable_altmode_vdm(dp->plug_prime, TYPEC_PLUG_SOP_P, header, &conf, 2);
 +	if (ret)
 +		dp_altmode_restore(dp);
- 
--	return typec_cable_altmode_vdm(dp->plug_prime, TYPEC_PLUG_SOP_P, header, &conf, 2);
++
 +	return ret;
  }
  
  static void dp_altmode_work(struct work_struct *work)
-@@ -267,7 +326,7 @@ static void dp_altmode_work(struct work_struct *work)
+@@ -267,7 +326,7 @@
  	struct dp_altmode *dp = container_of(work, struct dp_altmode, work);
  	int svdm_version;
  	u32 header;
@@ -758,7 +728,7 @@ index 51c92dd88..7d0799d73 100644
  	int ret;
  
  	mutex_lock(&dp->lock);
-@@ -310,17 +369,21 @@ static void dp_altmode_work(struct work_struct *work)
+@@ -310,17 +369,21 @@
  				"unable to send Configure command (%d)\n", ret);
  		break;
  	case DP_STATE_CONFIGURE_PRIME:
@@ -781,7 +751,7 @@ index 51c92dd88..7d0799d73 100644
  			dev_err(&dp->alt->dev, "Exit Mode Failed!\n");
  		break;
  	case DP_STATE_EXIT_PRIME:
-@@ -360,7 +423,9 @@ static void dp_altmode_attention(struct typec_altmode *alt, const u32 vdo)
+@@ -360,7 +423,9 @@
  	if (dp_altmode_status_update(dp))
  		dev_warn(&alt->dev, "%s: status update failed\n", __func__);
  
@@ -792,7 +762,7 @@ index 51c92dd88..7d0799d73 100644
  		dev_err(&alt->dev, "%s: notification failed\n", __func__);
  
  	if (old_state == DP_STATE_IDLE && dp->state != DP_STATE_IDLE)
-@@ -395,6 +460,7 @@ static int dp_altmode_vdm(struct typec_altmode *alt,
+@@ -395,6 +460,7 @@
  			typec_altmode_update_active(alt, false);
  			dp->data.status = 0;
  			dp->data.conf = 0;
@@ -800,7 +770,7 @@ index 51c92dd88..7d0799d73 100644
  			if (dp->hpd) {
  				drm_connector_oob_hotplug_event(dp->connector_fwnode,
  								connector_status_disconnected);
-@@ -518,7 +584,11 @@ static int dp_altmode_activate(struct typec_altmode *alt, int activate)
+@@ -518,7 +584,11 @@
  		}
  		return typec_altmode_enter(alt, NULL);
  	} else {
@@ -813,32 +783,10 @@ index 51c92dd88..7d0799d73 100644
  	}
  }
  
-diff --git a/drivers/usb/typec/mux/fsa4480.c b/drivers/usb/typec/mux/fsa4480.c
-index bea0c1dee..65e33718d 100644
---- a/drivers/usb/typec/mux/fsa4480.c
-+++ b/drivers/usb/typec/mux/fsa4480.c
-@@ -93,15 +93,9 @@ static int fsa4480_set(struct fsa4480 *fsa)
- 		sel = FSA4480_SEL_USB;
- 	} else if (fsa->svid) {
- 		switch (fsa->mode) {
--		/* DP Only */
-+		/* USB 2.0 remains available with either two or four DP lanes. */
- 		case TYPEC_DP_STATE_C:
- 		case TYPEC_DP_STATE_E:
--			enable |= FSA4480_ENABLE_SBU;
--			if (reverse)
--				sel = FSA4480_SEL_SBU_REVERSE;
--			break;
--
--		/* DP + USB */
- 		case TYPEC_DP_STATE_D:
- 		case TYPEC_DP_STATE_F:
- 			enable |= FSA4480_ENABLE_USB | FSA4480_ENABLE_SBU;
 diff --git a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
-index d3523435f..3cdb7c34e 100644
 --- a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
 +++ b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_port.c
-@@ -174,6 +174,9 @@ struct pmic_typec_port {
+@@ -174,6 +174,9 @@
  
  	struct regulator		*vdd_vbus;
  	bool				vbus_enabled;
@@ -848,18 +796,19 @@ index d3523435f..3cdb7c34e 100644
  	struct mutex			vbus_lock;		/* VBUS state serialization */
  
  	int				cc;
-@@ -290,34 +293,40 @@ static int qcom_pmic_typec_port_vbus_detect(struct pmic_typec_port *pmic_typec_p
+@@ -290,34 +293,40 @@
  	return !!(misc & TYPEC_VBUS_DETECT);
  }
  
 -static int qcom_pmic_typec_port_vbus_toggle(struct pmic_typec_port *pmic_typec_port, bool on)
+-{
 +static void qcom_pmic_typec_port_wait_vbus(struct pmic_typec_port *port, bool on)
- {
++{
 +	u32 val = on ? TYPEC_SM_VBUS_VSAFE5V : TYPEC_SM_VBUS_VSAFE0V;
  	u32 sm_stat;
 -	u32 val;
- 	int ret;
- 
+-	int ret;
+-
 -	if (on) {
 -		ret = regulator_enable(pmic_typec_port->vdd_vbus);
 -		if (ret)
@@ -870,26 +819,32 @@ index d3523435f..3cdb7c34e 100644
 -		ret = regulator_disable(pmic_typec_port->vdd_vbus);
 -		if (ret)
 -			return ret;
-+	ret = regmap_read_poll_timeout(port->regmap, port->base + TYPEC_SM_STATUS_REG,
-+				       sm_stat, sm_stat & val, 100, 250000);
-+	if (ret)
-+		dev_warn(port->dev, "vbus vsafe%dv fail\n", on ? 5 : 0);
-+}
- 
+-
 -		val = TYPEC_SM_VBUS_VSAFE0V;
 -	}
-+static int qcom_pmic_typec_port_vbus_toggle(struct pmic_typec_port *port, bool on)
-+{
-+	int ret;
- 
+-
 -	/* Poll waiting for transition to required vSafe5V or vSafe0V */
 -	ret = regmap_read_poll_timeout(pmic_typec_port->regmap,
 -				       pmic_typec_port->base + TYPEC_SM_STATUS_REG,
 -				       sm_stat, sm_stat & val,
 -				       100, 250000);
-+	ret = on ? regulator_enable(port->vdd_vbus) : regulator_disable(port->vdd_vbus);
- 	if (ret)
+-	if (ret)
 -		dev_warn(pmic_typec_port->dev, "vbus vsafe%dv fail\n", on ? 5 : 0);
+-
++	int ret;
++
++	ret = regmap_read_poll_timeout(port->regmap, port->base + TYPEC_SM_STATUS_REG,
++				       sm_stat, sm_stat & val, 100, 250000);
++	if (ret)
++		dev_warn(port->dev, "vbus vsafe%dv fail\n", on ? 5 : 0);
++}
++
++static int qcom_pmic_typec_port_vbus_toggle(struct pmic_typec_port *port, bool on)
++{
++	int ret;
++
++	ret = on ? regulator_enable(port->vdd_vbus) : regulator_disable(port->vdd_vbus);
++	if (ret)
 +		return ret;
 +
 +	port->vbus_off_pending = false;
@@ -904,12 +859,12 @@ index d3523435f..3cdb7c34e 100644
 +		port->vbus_off_pending = true;
 +		return 0;
 +	}
- 
++
 +	qcom_pmic_typec_port_wait_vbus(port, on);
  	return 0;
  }
  
-@@ -461,8 +470,8 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
+@@ -461,8 +470,8 @@
  	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
  	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
  	struct device *dev = pmic_typec_port->dev;
@@ -920,7 +875,7 @@ index d3523435f..3cdb7c34e 100644
  	unsigned long flags;
  	int ret;
  
-@@ -478,6 +487,7 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
+@@ -478,6 +487,7 @@
  
  	switch (cc) {
  	case TYPEC_CC_OPEN:
@@ -928,7 +883,7 @@ index d3523435f..3cdb7c34e 100644
  		currsrc = TYPEC_SRC_RP_SEL_80UA;
  		break;
  	case TYPEC_CC_RP_DEF:
-@@ -507,6 +517,21 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
+@@ -507,6 +517,21 @@
  			goto done;
  	}
  
@@ -950,7 +905,7 @@ index d3523435f..3cdb7c34e 100644
  	pmic_typec_port->cc = cc;
  	qcom_pmic_set_cc_debounce(pmic_typec_port);
  	ret = 0;
-@@ -514,9 +539,19 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
+@@ -514,9 +539,19 @@
  done:
  	spin_unlock_irqrestore(&pmic_typec_port->lock, flags);
  
@@ -971,15 +926,15 @@ index d3523435f..3cdb7c34e 100644
  		pmic_typec_port->debouncing_cc, !!(misc & CC_ATTACHED),
  		misc_to_cc(misc));
  
-@@ -526,10 +561,42 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
+@@ -526,8 +561,40 @@
  static int qcom_pmic_typec_port_set_polarity(struct tcpc_dev *tcpc,
  					     enum typec_cc_polarity pol)
  {
 -	/* Polarity is set separately by phy-qcom-qmp.c */
 +	/* The USB/DP PHY controls orientation outside a PD power-role swap. */
  	return 0;
- }
- 
++}
++
 +static int qcom_pmic_typec_port_set_power_role_swap(struct tcpc_dev *tcpc,
 +						 bool active,
 +						 enum typec_cc_polarity pol)
@@ -1010,25 +965,23 @@ index d3523435f..3cdb7c34e 100644
 +	}
 +
 +	return ret;
-+}
-+
+ }
+ 
  static int qcom_pmic_typec_port_set_vconn(struct tcpc_dev *tcpc, bool on)
- {
- 	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
-@@ -605,6 +672,12 @@ static int qcom_pmic_typec_port_start_toggling(struct tcpc_dev *tcpc,
+@@ -604,6 +671,12 @@
+ 		misc, !!(misc & CC_ATTACHED), port_type, pmic_typec_port->cc, cc);
  
  	qcom_pmic_set_cc_debounce(pmic_typec_port);
- 
++
 +	ret = regmap_update_bits(pmic_typec_port->regmap,
 +				 pmic_typec_port->base + TYPEC_CCOUT_CONTROL_REG,
 +				 TYPEC_CCOUT_SRC, 0);
 +	if (ret)
 +		goto done;
-+
+ 
  	/* force it to toggle at least once */
  	ret = regmap_write(pmic_typec_port->regmap,
- 			   pmic_typec_port->base + TYPEC_MODE_CFG_REG,
-@@ -733,6 +806,7 @@ int qcom_pmic_typec_port_probe(struct platform_device *pdev,
+@@ -732,6 +805,7 @@
  	pmic_typec_port->vdd_vbus = devm_of_regulator_get_optional(dev,
  								   to_of_node(connector),
  								   "vbus");
@@ -1036,7 +989,7 @@ index d3523435f..3cdb7c34e 100644
  	if (pmic_typec_port->vdd_vbus == ERR_PTR(-ENODEV))
  		pmic_typec_port->vdd_vbus = devm_regulator_get(dev, "vdd-vbus");
  	if (IS_ERR(pmic_typec_port->vdd_vbus))
-@@ -775,6 +849,7 @@ int qcom_pmic_typec_port_probe(struct platform_device *pdev,
+@@ -774,6 +848,7 @@
  	tcpm->tcpc.set_cc = qcom_pmic_typec_port_set_cc;
  	tcpm->tcpc.get_cc = qcom_pmic_typec_port_get_cc;
  	tcpm->tcpc.set_polarity = qcom_pmic_typec_port_set_polarity;
@@ -1045,10 +998,9 @@ index d3523435f..3cdb7c34e 100644
  	tcpm->tcpc.start_toggling = qcom_pmic_typec_port_start_toggling;
  
 diff --git a/drivers/usb/typec/tcpm/tcpm.c b/drivers/usb/typec/tcpm/tcpm.c
-index c51fb2980..30c3a1708 100644
 --- a/drivers/usb/typec/tcpm/tcpm.c
 +++ b/drivers/usb/typec/tcpm/tcpm.c
-@@ -657,6 +657,7 @@ struct tcpm_port {
+@@ -656,6 +656,7 @@
  	enum tcpm_ams ams;
  	enum tcpm_ams next_ams;
  	bool in_ams;
@@ -1056,7 +1008,7 @@ index c51fb2980..30c3a1708 100644
  
  	/* Auto vbus discharge status */
  	bool auto_vbus_discharge_enabled;
-@@ -1130,10 +1131,29 @@ static enum typec_cc_status tcpm_rp_cc(struct tcpm_port *port)
+@@ -1116,9 +1117,28 @@
  	return TYPEC_CC_RP_DEF;
  }
  
@@ -1079,22 +1031,21 @@ index c51fb2980..30c3a1708 100644
  static void tcpm_ams_finish(struct tcpm_port *port)
  {
  	tcpm_log(port, "AMS %s finished", tcpm_ams_str[port->ams]);
- 
++
 +	/* A soft reset can replace the swap AMS; never leave the swap state held. */
 +	tcpm_set_power_role_swap(port, false);
-+
+ 
  	if (port->pd_capable && port->pwr_role == TYPEC_SOURCE) {
  		if (port->negotiated_rev >= PD_REV30)
- 			tcpm_set_cc(port, SINK_TX_OK);
-@@ -5267,6 +5287,7 @@ static void tcpm_partner_source_caps_reset(struct tcpm_port *port)
+@@ -5166,6 +5186,7 @@
  
  static void tcpm_reset_port(struct tcpm_port *port)
  {
 +	tcpm_set_power_role_swap(port, false);
- #if IS_ENABLED(CONFIG_TYPEC_TCPM_XIAOMI_MIPPS)
- 	cancel_delayed_work(&port->mipps_work);
- 	port->mipps_started = false;
-@@ -6213,6 +6234,7 @@ static void run_state_machine(struct tcpm_port *port)
+ 	tcpm_enable_auto_vbus_discharge(port, false);
+ 	port->in_ams = false;
+ 	port->ams = NONE_AMS;
+@@ -6092,6 +6113,7 @@
  		tcpm_ams_start(port, HARD_RESET);
  		break;
  	case HARD_RESET_START:
@@ -1102,7 +1053,7 @@ index c51fb2980..30c3a1708 100644
  		port->sink_cap_done = false;
  		if (port->tcpc->enable_frs)
  			port->tcpc->enable_frs(port->tcpc, false);
-@@ -6438,6 +6460,10 @@ static void run_state_machine(struct tcpm_port *port)
+@@ -6317,6 +6339,10 @@
  		tcpm_set_state(port, ready_state(port), 0);
  		break;
  	case PR_SWAP_START:
@@ -1113,7 +1064,7 @@ index c51fb2980..30c3a1708 100644
  		tcpm_apply_rc(port);
  		if (port->pwr_role == TYPEC_SOURCE)
  			tcpm_set_state(port, PR_SWAP_SRC_SNK_TRANSITION_OFF,
-@@ -7183,6 +7209,7 @@ static void _tcpm_pd_vbus_vsafe0v(struct tcpm_port *port)
+@@ -7062,6 +7088,7 @@
  static void _tcpm_pd_hard_reset(struct tcpm_port *port)
  {
  	tcpm_log_force(port, "Received hard reset");
@@ -1121,33 +1072,8 @@ index c51fb2980..30c3a1708 100644
  	if (port->bist_request == BDO_MODE_TESTDATA && port->tcpc->set_bist_data)
  		port->tcpc->set_bist_data(port->tcpc, false);
  
-diff --git a/include/linux/usb/tcpm.h b/include/linux/usb/tcpm.h
-index fb3ad3c83..b6c669130 100644
---- a/include/linux/usb/tcpm.h
-+++ b/include/linux/usb/tcpm.h
-@@ -113,6 +113,10 @@ struct usbpd_vdm_data {
-  *		with partner.
-  * @set_pd_rx:	Called to enable or disable reception of PD messages
-  * @set_roles:	Called to set power and data roles
-+ * @set_power_role_swap:
-+ *		Optional; prepare or finish a PD power-role swap. The polarity
-+ *		identifies the active PD channel. A false argument also releases
-+ *		any temporary state on reset or an aborted swap.
-  * @start_toggling:
-  *		Optional; if supported by hardware, called to start dual-role
-  *		toggling or single-role connection detection. Toggling stops
-@@ -187,6 +191,8 @@ struct tcpc_dev {
- 	int (*set_pd_rx)(struct tcpc_dev *dev, bool on);
- 	int (*set_roles)(struct tcpc_dev *dev, bool attached,
- 			 enum typec_role role, enum typec_data_role data);
-+	int (*set_power_role_swap)(struct tcpc_dev *dev, bool active,
-+				   enum typec_cc_polarity polarity);
- 	int (*start_toggling)(struct tcpc_dev *dev,
- 			      enum typec_port_type port_type,
- 			      enum typec_cc_status cc);
 diff --git a/include/linux/phy/phy-qcom-qmp.h b/include/linux/phy/phy-qcom-qmp.h
 new file mode 100644
-index 000000000..30e038f67
 --- /dev/null
 +++ b/include/linux/phy/phy-qcom-qmp.h
 @@ -0,0 +1,36 @@
@@ -1187,3 +1113,26 @@ index 000000000..30e038f67
 +}
 +#endif
 +#endif
+diff --git a/include/linux/usb/tcpm.h b/include/linux/usb/tcpm.h
+--- a/include/linux/usb/tcpm.h
++++ b/include/linux/usb/tcpm.h
+@@ -78,6 +78,10 @@
+  *		with partner.
+  * @set_pd_rx:	Called to enable or disable reception of PD messages
+  * @set_roles:	Called to set power and data roles
++ * @set_power_role_swap:
++ *		Optional; prepare or finish a PD power-role swap. The polarity
++ *		identifies the active PD channel. A false argument also releases
++ *		any temporary state on reset or an aborted swap.
+  * @start_toggling:
+  *		Optional; if supported by hardware, called to start dual-role
+  *		toggling or single-role connection detection. Toggling stops
+@@ -152,6 +156,8 @@
+ 	int (*set_pd_rx)(struct tcpc_dev *dev, bool on);
+ 	int (*set_roles)(struct tcpc_dev *dev, bool attached,
+ 			 enum typec_role role, enum typec_data_role data);
++	int (*set_power_role_swap)(struct tcpc_dev *dev, bool active,
++				   enum typec_cc_polarity polarity);
+ 	int (*start_toggling)(struct tcpc_dev *dev,
+ 			      enum typec_port_type port_type,
+ 			      enum typec_cc_status cc);
