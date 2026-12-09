@@ -1,0 +1,43 @@
+From: Oleg Keri <okerixx@gmail.com>
+Date: Wed, 16 Sep 2026 15:38:13 +0200
+Subject: [PATCH v3 1/2] phy: qcom: qmp-combo: hold a runtime PM reference in the typec callbacks
+
+Keep a runtime PM reference during Type-C orientation and mux changes to
+prevent runtime suspend from disabling clocks during forced PHY reinitialization.
+
+Fixes: 2851117f8f42 ("phy: qcom-qmp-combo: Introduce orientation switching")
+Link: https://lore.kernel.org/linux-phy/20260916133814.3977-2-okerixx@gmail.com/
+Signed-off-by: Oleg Keri <okerixx@gmail.com>
+---
+ drivers/phy/qualcomm/phy-qcom-qmp-combo.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -16,6 +16,7 @@
+ #include <linux/of_graph.h>
+ #include <linux/phy/phy.h>
+ #include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/reset.h>
+ #include <linux/slab.h>
+@@ -5179,6 +5180,8 @@ static int qmp_combo_typec_switch_set(struct typec_switch_dev *sw,
+ 	qmp->orientation = orientation;
+ 
+ 	if (qmp->init_count) {
++		guard(pm_runtime_active)(qmp->dev);
++
+ 		if (qmp->usb_init_count || qmp->usb4_init_count)
+ 			qmp_combo_usb_power_off(qmp->usb_phy);
+ 		qmp_combo_com_exit(qmp, true);
+@@ -5265,6 +5268,8 @@ static int qmp_combo_typec_mux_set(struct typec_mux_dev *mux, struct typec_mux_state *state)
+ 	if (!qmp->init_count)
+ 		return 0;
+ 
++	guard(pm_runtime_active)(qmp->dev);
++
+ 	return qmp_combo_reconfigure_phy(qmp, new_mode);
+ }
+ 
