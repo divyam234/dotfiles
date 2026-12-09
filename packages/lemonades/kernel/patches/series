@@ -3,6 +3,8 @@ nura/0002-usbc-dp-role-switch.patch
 nura/0003-mp2650-charger-otg.patch
 nura/0004-displayport-reliability-audio.patch
 nura/0005-lpass-rejected-clock-vote.patch
+nura/0006-displayport-frame-completion-debugfs.patch
+nura/0007-displayport-retry-edid.patch
 
 # FastRPC already uses current->tgid for the on-wire client ID in the Nura base.
 

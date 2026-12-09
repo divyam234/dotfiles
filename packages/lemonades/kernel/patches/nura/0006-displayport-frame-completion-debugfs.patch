@@ -1,0 +1,63 @@
+Subject: [PATCH] drm/msm: preserve frame completion during disable and initialize DP debugfs connector
+
+Keep the encoder-to-CRTC association and vblank handling until pending
+frame completion has been drained. The physical video encoder reports
+frame completion through its vblank IRQ and the virtual encoder forwards
+it only while it has an assigned CRTC.
+
+Initialize the DP debugfs connector before exposing the compliance test
+files; reading these files previously dereferenced a NULL pointer.
+
+Observed on OnePlus 9R with Nura 7.3.0 during external display diagnostics.
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+index 42d0a529b..233a257e3 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -1212,6 +1212,12 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
+ 		return;
+ 	}
+ 
++	/* Drain pending frames while the encoder can still signal completion. */
++	if (_dpu_crtc_wait_for_frame_done(crtc))
++		DPU_ERROR("crtc%d wait for frame done failed;frame_pending%d\n",
++				crtc->base.id,
++				atomic_read(&dpu_crtc->frame_pending));
++
+ 	/* Disable/save vblank irq handling */
+ 	drm_crtc_vblank_off(crtc);
+ 
+@@ -1233,12 +1239,6 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
+ 			dpu_encoder_assign_crtc(encoder, NULL);
+ 	}
+ 
+-	/* wait for frame_event_done completion */
+-	if (_dpu_crtc_wait_for_frame_done(crtc))
+-		DPU_ERROR("crtc%d wait for frame done failed;frame_pending%d\n",
+-				crtc->base.id,
+-				atomic_read(&dpu_crtc->frame_pending));
+-
+ 	trace_dpu_crtc_disable(DRMID(crtc), false, dpu_crtc);
+ 	dpu_crtc->enabled = false;
+ 
+diff --git a/drivers/gpu/drm/msm/dp/dp_debug.c b/drivers/gpu/drm/msm/dp/dp_debug.c
+index cf3838fcd..7ffcecff9 100644
+--- a/drivers/gpu/drm/msm/dp/dp_debug.c
++++ b/drivers/gpu/drm/msm/dp/dp_debug.c
+@@ -205,7 +205,7 @@ int msm_dp_debug_init(struct device *dev, struct msm_dp_panel *panel,
+ {
+ 	struct msm_dp_debug_private *debug;
+ 
+-	if (!dev || !panel || !link) {
++	if (!dev || !panel || !link || (!is_edp && !connector)) {
+ 		DRM_ERROR("invalid input\n");
+ 		return -EINVAL;
+ 	}
+@@ -216,6 +216,7 @@ int msm_dp_debug_init(struct device *dev, struct msm_dp_panel *panel,
+ 
+ 	debug->link = link;
+ 	debug->panel = panel;
++	debug->connector = connector;
+ 
+ 	debugfs_create_file("dp_debug", 0444, root,
+ 			debug, &msm_dp_debug_fops);
