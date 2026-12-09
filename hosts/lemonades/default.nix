@@ -46,6 +46,41 @@
         systemd.services.buffyboard.enable = false;
         services.pipewire.alsa.support32Bit = lib.mkForce false;
         users.users.bhunter.linger = true;
+
+        # Keep Fastfetch's default modules, but omit mounted stock firmware volumes.
+        environment.etc."xdg/fastfetch/config.jsonc".text = builtins.toJSON {
+          modules = [
+            "title"
+            "separator"
+            "os"
+            "host"
+            "kernel"
+            "uptime"
+            "packages"
+            "shell"
+            "display"
+            "de"
+            "wm"
+            "wmtheme"
+            "theme"
+            "icons"
+            "font"
+            "cursor"
+            "terminal"
+            "terminalfont"
+            "cpu"
+            "gpu"
+            "memory"
+            "swap"
+            { type = "disk"; folders = "/"; }
+            "localip"
+            "battery"
+            "poweradapter"
+            "locale"
+            "break"
+            "colors"
+          ];
+        };
       };
   };
 }

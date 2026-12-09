@@ -22,6 +22,12 @@ in
     fsType = "ext4";
   };
 
+  # Hide stock Android/firmware partitions from desktop volume managers.
+  # Match the internal UFS controller, not dynamically assigned sdX names.
+  services.udev.extraRules = ''
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", KERNELS=="1d84000.ufshc", ENV{PARTNAME}!="userdata", ENV{UDISKS_IGNORE}="1"
+  '';
+
   # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.
   hardware.deviceTree = {
     enable = true;
