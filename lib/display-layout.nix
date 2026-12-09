@@ -47,11 +47,16 @@ host:
 let
   outputs = normalize (output: output.scale or 1.0) (host.outputs or [ ]);
   greeterScale = host.greeter.output.scale or 1.25;
-  greeterOutputs = normalize (_: greeterScale) (host.outputs or [ ]);
+  greeterOutputs = normalize (
+    output: if greeterScale == null then output.scale or 1.0 else greeterScale
+  ) (host.outputs or [ ]);
   activeGreeterOutputs = builtins.filter (output: !(output.off or false)) greeterOutputs;
 in
 {
   inherit greeterScale outputs;
+  greeterScales = lib.concatStringsSep "; " (
+    map (output: "${output.name}:${toString (output.scale or 1.0)}") greeterOutputs
+  );
   greeterLayout = lib.concatStringsSep "; " (
     map (
       output: "${output.name}:${toString output.position.x},${toString output.position.y}"

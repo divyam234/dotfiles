@@ -14,7 +14,12 @@ in
         options.output.scale = lib.mkOption {
           type = lib.types.nullOr (lib.types.addCheck lib.types.float (value: value > 0.0));
           default = 1.25;
-          description = "Noctalia Greeter output scale override.";
+          description = "Global greeter scale; null uses desktop output scales with automatic scaling for unlisted outputs.";
+        };
+        options.output.refreshRate = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = "Per-output refresh rates in Hz, e.g. DSI-1:60; DP-1:74.973.";
         };
       };
       default = { };
@@ -31,7 +36,7 @@ in
         ...
       }:
       let
-        inherit (displayConfig host) greeterLayout greeterScale;
+        inherit (displayConfig host) greeterLayout greeterScale greeterScales;
         colors = config.lib.stylix.colors.withHashtag;
       in
       {
@@ -89,7 +94,10 @@ in
             cursor.size = 24;
             output = {
               layout = greeterLayout;
-              scale = greeterScale;
+            }
+            // (if greeterScale != null then { scale = greeterScale; } else { scales = greeterScales; })
+            // lib.optionalAttrs (host.greeter.output.refreshRate != null) {
+              refresh_rate = host.greeter.output.refreshRate;
             };
             session.default = host.greeter.session;
             user.default = user.userName;
