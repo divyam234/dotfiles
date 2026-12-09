@@ -1,10 +1,11 @@
 # Both phones use the same unmodified upstream Linux revision.
 { fetchurl }:
 {
-  version = "7.4-rc5";
-  modDirVersion = "7.4.0-rc5";
+  version = "7.4-rc6";
+  modDirVersion = "7.4.0-rc6";
   src = fetchurl {
-    url = "https://github.com/torvalds/linux/archive/fe6ff8d5d675c01793b9f051d16055dd4aa75244.tar.gz";
-    hash = "sha256-uFK8xQvqdmqVbU7t8IHaBadllrYfi6Rz0Ynp2vhZ1t8=";
+    name = "linux-7.4-rc6.tar.gz";
+    url = "https://codeload.github.com/torvalds/linux/tar.gz/292ac9b693fa0ccb541abb54c60a8507507ce364";
+    hash = "sha256-Sy4JH82tA/nazXVXiqTZuoSMDTHP9OjB6AXsqTmECL0=";
   };
 }

@@ -3582,7 +3582,6 @@ index 158f294c18902a..26236c3889ba0a 100644
  	return 0;
  }
 diff --git a/drivers/bluetooth/hci_serdev.c b/drivers/bluetooth/hci_serdev.c
-index 194f11251cc5e5..e591805e5fc8fe 100644
 --- a/drivers/bluetooth/hci_serdev.c
 +++ b/drivers/bluetooth/hci_serdev.c
 @@ -21,6 +21,29 @@
@@ -3615,17 +3614,17 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  static inline void hci_uart_tx_complete(struct hci_uart *hu, int pkt_type)
  {
  	struct hci_dev *hdev = hu->hdev;
-@@ -97,6 +120,9 @@ static int hci_uart_flush(struct hci_dev *hdev)
+@@ -124,6 +147,9 @@
  
- 	BT_DBG("hdev %p serdev %p", hdev, hu->serdev);
- 
+ static int hci_uart_flush(struct hci_dev *hdev)
+ {
 +	if (hci_dev_test_flag(hdev, HCI_UNREGISTER))
 +		return 0;
 +
- 	/* Stop write_work and hold SENDING so wakeups only set TX_WAKEUP. */
- 	disable_work_sync(&hu->write_work);
- 	set_bit(HCI_UART_SENDING, &hu->tx_state);
-@@ -134,7 +160,7 @@ static int hci_uart_open(struct hci_dev *hdev)
+ 	__hci_uart_flush(hdev, true);
+ 
+ 	return 0;
+@@ -142,7 +168,7 @@ static int hci_uart_open(struct hci_dev *hdev)
  	 * BT OFF. Upon next BT ON UART port should be opened.
  	 */
  	if (!test_bit(HCI_UART_PROTO_READY, &hu->flags)) {
@@ -3634,7 +3633,7 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  		if (err)
  			return err;
  		set_bit(HCI_UART_PROTO_READY, &hu->flags);
-@@ -153,6 +179,9 @@ static int hci_uart_close(struct hci_dev *hdev)
+@@ -162,6 +188,9 @@ static int hci_uart_close(struct hci_dev *hdev)
  
  	BT_DBG("hdev %p", hdev);
  
@@ -3644,16 +3643,16 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  	if (!test_bit(HCI_UART_PROTO_READY, &hu->flags))
  		return 0;
  
-@@ -165,7 +194,7 @@ static int hci_uart_close(struct hci_dev *hdev)
- 	 */
- 	if (hci_test_quirk(hdev, HCI_QUIRK_NON_PERSISTENT_SETUP)) {
+@@ -181,7 +210,7 @@ static int hci_uart_close(struct hci_dev *hdev)
  		clear_bit(HCI_UART_PROTO_READY, &hu->flags);
+ 		percpu_up_write(&hu->proto_lock);
+ 
 -		serdev_device_close(hu->serdev);
 +		hci_uart_serdev_close(hu);
- 	}
  
- 	return 0;
-@@ -325,7 +354,7 @@ int hci_uart_register_device_priv(struct hci_uart *hu,
+ 		clear_bit(HCI_UART_TX_WAKEUP, &hu->tx_state);
+ 		enable_work(&hu->write_work);
+@@ -345,7 +374,7 @@ int hci_uart_register_device_priv(struct hci_uart *hu,
  	if (percpu_init_rwsem(&hu->proto_lock))
  		return -ENOMEM;
  
@@ -3662,7 +3661,7 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  	if (err)
  		goto err_rwsem;
  
-@@ -396,7 +425,7 @@ int hci_uart_register_device_priv(struct hci_uart *hu,
+@@ -416,7 +445,7 @@ int hci_uart_register_device_priv(struct hci_uart *hu,
  	clear_bit(HCI_UART_PROTO_READY, &hu->flags);
  	p->close(hu);
  err_open:
@@ -3671,7 +3670,7 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  err_rwsem:
  	percpu_free_rwsem(&hu->proto_lock);
  	return err;
-@@ -411,6 +440,10 @@ void hci_uart_unregister_device(struct hci_uart *hu)
+@@ -431,6 +460,10 @@ void hci_uart_unregister_device(struct hci_uart *hu)
  	/* Wait for init_ready to finish to prevent registration races */
  	cancel_work_sync(&hu->init_ready);
  
@@ -3682,7 +3681,7 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  	proto_ready = test_bit(HCI_UART_PROTO_READY, &hu->flags);
  	if (proto_ready) {
  		/* Clear HCI_UART_PROTO_READY under the write lock so a
-@@ -432,16 +465,16 @@ void hci_uart_unregister_device(struct hci_uart *hu)
+@@ -452,16 +485,16 @@ void hci_uart_unregister_device(struct hci_uart *hu)
  	cancel_work_sync(&hu->write_work);
  
  	/* Free any partially transmitted frame left over by write_work now
@@ -3703,7 +3702,7 @@ index 194f11251cc5e5..e591805e5fc8fe 100644
  
  	/* Close the protocol before freeing hdev (intrinsically purges queues).
  	 * Some protocol close handlers (e.g. qca_close) may still access the
-@@ -449,8 +482,7 @@ void hci_uart_unregister_device(struct hci_uart *hu)
+@@ -469,8 +502,7 @@ void hci_uart_unregister_device(struct hci_uart *hu)
  	 */
  	hu->proto->close(hu);
  

@@ -3,11 +3,11 @@ let
   kernel = capri.boot.kernelPackages.kernel;
   service = capri.systemd.services.capri-screen-button;
 in
-assert kernel.version == "7.4-rc5";
-assert kernel.modDirVersion == "7.4.0-rc5";
+assert kernel.version == "7.4-rc6";
+assert kernel.modDirVersion == "7.4.0-rc6";
 assert
   kernel.src.url
-  == "https://github.com/torvalds/linux/archive/fe6ff8d5d675c01793b9f051d16055dd4aa75244.tar.gz";
+  == "https://codeload.github.com/torvalds/linux/tar.gz/292ac9b693fa0ccb541abb54c60a8507507ce364";
 assert builtins.any (patch: patch.name == "capri-hardware") kernel.kernelPatches;
 assert capri.hardware.deviceTree.name == "qcom/sm4250-motorola-capri-power.dtb";
 assert builtins.elem "novatek/capri-djn-nt36525b.bin" capri.boot.initrd.extraFirmwarePaths;
