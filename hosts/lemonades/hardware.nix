@@ -14,7 +14,11 @@ in
   # The panel is the only console, so put the kernel log on the virtual
   # terminal. As on capri there is no framebuffer handoff: the built-in msm
   # DRM driver brings the panel up and fbcon attaches to it.
-  boot.kernelParams = [ "console=tty0" ];
+  boot.kernelParams = [
+    "console=tty0"
+    # Allow backtraces even when a CPU has masked normal interrupts.
+    "irqchip.gicv3_pseudo_nmi=1"
+  ];
 
   # Native NixOS root in the former Android userdata partition.
   fileSystems."/" = {

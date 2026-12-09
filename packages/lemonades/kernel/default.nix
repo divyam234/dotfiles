@@ -53,6 +53,14 @@ let
     PRINTK = yes;
     TTY = yes;
 
+    # Diagnose intermittent CPU/GPU lockups and interrupt starvation.
+    ARM64_PSEUDO_NMI = yes;
+    MAGIC_SYSRQ = yes;
+    SOFTLOCKUP_DETECTOR = yes;
+    HARDLOCKUP_DETECTOR = yes;
+    IRQ_TIME_ACCOUNTING = yes;
+    SOFTLOCKUP_DETECTOR_INTR_STORM = yes;
+
     # BTF is required by systemd BPF filesystem restrictions.
     DEBUG_INFO_NONE = no;
     DEBUG_INFO_DWARF5 = yes;
