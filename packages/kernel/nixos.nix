@@ -251,6 +251,7 @@ with lib.kernel;
   USB_CONFIGFS = yes;
   USB_CONFIGFS_SERIAL = yes;
   USB_CONFIGFS_ACM = yes;
+  U_SERIAL_CONSOLE = yes;
   USB_CONFIGFS_ECM = yes;
   TYPEC = yes;
   TYPEC_TCPM = yes;
