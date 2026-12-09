@@ -35,6 +35,7 @@ lemonades/0025-phy-qcom-qmp-handle-reconfiguration-errors.patch
 lemonades/0026-typec-complete-mux-before-hpd.patch
 lemonades/0027-typec-displayport-defer-probe-until-host.patch
 lemonades/0028-clk-qcom-dispcc-sm8250-avoid-spurious-pll1-retuning.patch
+lemonades/0029-drm-msm-dpu-bind-primary-planes-to-crtcs.patch
 
 # Upstream MSM DP hotplug and link training v3 (2026-12-02).
 dp-v3/0001-configure-voltage-swing-and-pre-emphasis-for-all-active-lanes.patch
