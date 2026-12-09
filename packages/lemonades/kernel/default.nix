@@ -1,7 +1,7 @@
 {
   buildLinux,
   buildPackages,
-  fetchgit,
+  fetchzip,
   lib,
   stdenv,
   features ? { },
@@ -10,7 +10,7 @@
   ...
 }@args:
 let
-  inherit (import ./source.nix { inherit fetchgit; }) version src modDirVersion;
+  inherit (import ./source.nix { inherit fetchzip; }) version src modDirVersion;
 
   series = lib.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
     lib.splitString "\n" (builtins.readFile ./patches/series)
@@ -145,12 +145,17 @@ let
     PHY_QCOM_USB_HS = yes;
     PHY_QCOM_QMP_PCIE = yes;
     I2C_QCOM_GENI = yes;
+    I2C_CHARDEV = yes;
     TYPEC_DP_ALTMODE = yes;
     TYPEC_MUX_FSA4480 = yes;
     PHY_QCOM_QMP_COMBO = yes;
     PHY_QCOM_QMP_USB = yes;
     USB = yes;
     USB_XHCI_HCD = yes;
+    USB_HID = yes;
+    HID_GENERIC = yes;
+    HIDRAW = yes;
+    UHID = yes;
     USB_DWC3_DUAL_ROLE = yes;
     USB_ROLE_SWITCH = yes;
     TYPEC = yes;
@@ -175,6 +180,7 @@ let
     DRM_PANEL_SAMSUNG_AMB655X = yes;
     TOUCHSCREEN_SYNAPTICS_S3908 = yes;
     DRM_AUX_HPD_BRIDGE = yes;
+    DRM_DISPLAY_DP_AUX_CHARDEV = yes;
     BACKLIGHT_CLASS_DEVICE = yes;
     BACKLIGHT_PWM = yes;
     REGULATOR_QCOM_REFGEN = yes;
@@ -207,6 +213,8 @@ let
     MHI_BUS = yes;
     ATH11K = yes;
     ATH11K_PCI = yes;
+    BT_BREDR = yes;
+    BT_LE = yes;
     BT_HCIUART = yes;
     BT_HCIUART_SERDEV = yes;
     BT_HCIUART_QCA = yes;

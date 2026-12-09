@@ -2,5 +2,5 @@
 
 linux:
   repository: https://gitlab.nura.eco/soc/qualcomm-sm8250/linux.git
-  revision:   7171827652f966bccba19ef2aa0f9ffde447ccab
-  branch:     7.3.0-dev
+  revision:   3f9f5f9f75da2e224eabc0272f842ca13a0a8484
+  tag:        sm8250-7.3.0
