@@ -30,6 +30,9 @@ msm_dp_display_atomic_disable() under dp->plugged_lock so stream
 bring-up and teardown cannot race concurrently with
 msm_dp_ctrl_link_maintenance().
 
+Backport: Nura 7.3 uses a single stream clock flag and a one-argument
+pixel clock disable helper; adapt the MST-era references accordingly.
+
 Fixes: 8ede2ecc3e5e ("drm/msm/dp: Add DP compliance tests on Snapdragon Chipsets")
 Signed-off-by: Gianfranco Mariotti <gianfranco.mariotti94@gmail.com>
 ---
@@ -46,7 +49,7 @@ index d7b505be5..66f4c8c30 100644
  	int training_step = DP_TRAINING_NONE;
  
 -	msm_dp_ctrl_push_idle(&ctrl->msm_dp_ctrl);
-+	if (ctrl->stream_clks_on[panel->stream_id])
++	if (ctrl->stream_clks_on)
 +		msm_dp_ctrl_push_idle(&ctrl->msm_dp_ctrl);
  
  	ctrl->link->phy_params.p_level = 0;
@@ -56,7 +59,7 @@ index d7b505be5..66f4c8c30 100644
 +
  	ret = msm_dp_ctrl_setup_main_link(ctrl, panel, &training_step);
 -	if (ret)
-+	if (ret || !ctrl->stream_clks_on[panel->stream_id])
++	if (ret || !ctrl->stream_clks_on)
  		goto end;
  
  	msm_dp_ctrl_clear_training_pattern(ctrl, panel, DP_PHY_DPRX);
@@ -66,7 +69,7 @@ index d7b505be5..66f4c8c30 100644
  	ret = msm_dp_ctrl_wait4video_ready(ctrl);
 -	if (ret)
 +	if (ret) {
-+		msm_dp_ctrl_off_pixel_clk(msm_dp_ctrl, panel->stream_id);
++		msm_dp_ctrl_off_pixel_clk(msm_dp_ctrl);
  		return ret;
 +	}
  
