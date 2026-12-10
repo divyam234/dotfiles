@@ -39,10 +39,11 @@ let
 in
 {
   boot.kernel.sysctl = {
-    "kernel.hardlockup_panic" = 1;
-    "kernel.softlockup_panic" = 1;
-    "kernel.panic_on_rcu_stall" = 1;
-    "kernel.panic" = 10;
+    # Preserve lockup diagnostics without forcing a panic or automatic reboot.
+    "kernel.hardlockup_panic" = 0;
+    "kernel.softlockup_panic" = 0;
+    "kernel.panic_on_rcu_stall" = 0;
+    "kernel.panic" = 0;
   };
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="devcoredump", KERNEL=="devcd*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="lemonades-gpu-dump@%k.service"
