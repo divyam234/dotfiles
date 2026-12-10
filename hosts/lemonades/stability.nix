@@ -1,44 +1,5 @@
 { pkgs, ... }:
 let
-  # Resolve IRQs by registered action, not boot-specific IRQ numbers.
-  irqAffinity = pkgs.writeShellScript "lemonades-irq-affinity" ''
-    set -eu
-
-    assign() {
-      name="$1"
-      cpu="$2"
-      irq=$(${pkgs.gawk}/bin/awk -v name="$name" '
-        $NF == name && $1 ~ /^[0-9]+:$/ {
-          sub(/:$/, "", $1)
-          print $1
-        }
-      ' /proc/interrupts)
-      case "$irq" in
-        ""|*[!0-9]*)
-          echo "$name: no unique IRQ found, leaving affinity unchanged" >&2
-          return 0
-          ;;
-      esac
-      path="/proc/irq/$irq"
-      if ! printf '%s\n' "$cpu" > "$path/smp_affinity_list"; then
-        echo "$name: unable to set IRQ $irq affinity" >&2
-        return 0
-      fi
-      effective=$(${pkgs.coreutils}/bin/cat "$path/effective_affinity_list")
-      echo "$name IRQ $irq: requested CPU $cpu, effective CPU $effective"
-      if [ "$effective" != "$cpu" ]; then
-        echo "$name: requested affinity not effective" >&2
-      fi
-    }
-
-    # Leave display IRQs at their defaults; distribute GPU, storage and video
-    # IRQs over distinct little cores to reduce interrupt starvation.
-    assign gpu-irq 1
-    assign gmu 1
-    assign ufshcd 2
-    assign iris 3
-  '';
-
   # Use MSM devcoredump instead of keeping hangrd open: a slow hangrd reader
   # can block the GPU recovery worker.
   gpuDump = pkgs.writeShellScript "lemonades-gpu-dump" ''
@@ -77,17 +38,12 @@ let
   '';
 in
 {
-  systemd.services.lemonades-irq-affinity = {
-    description = "Separate Lemonades GPU, UFS and video interrupts";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-udev-trigger.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = irqAffinity;
-      TimeoutStartSec = 15;
-    };
+  boot.kernel.sysctl = {
+    "kernel.hardlockup_panic" = 1;
+    "kernel.softlockup_panic" = 1;
+    "kernel.panic_on_rcu_stall" = 1;
+    "kernel.panic" = 10;
   };
-
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="devcoredump", KERNEL=="devcd*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="lemonades-gpu-dump@%k.service"
   '';
