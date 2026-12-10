@@ -92,3 +92,6 @@ iris-vaapi/0032-media-iris-decode-10-bit-streams-on-hfi-gen1.patch
 iris-vaapi/gen1-10bit-03-nv21-encoder-input.patch
 iris-vaapi/gen1-10bit-04-encoder-buffer-sizing.patch
 iris-vaapi/gen1-10bit-05-p010-qc10c-encode.patch
+
+# Opt-in IOVA alignment limit for large Gen1 8K decoder buffers.
+iris-vaapi/0034-iommu-iova-opt-in-max-alignment.patch

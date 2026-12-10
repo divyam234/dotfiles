@@ -19,6 +19,8 @@ in
     "console=tty0"
     # Allow backtraces even when a CPU has masked normal interrupts.
     "irqchip.gicv3_pseudo_nmi=1"
+    # Avoid excessive IOVA alignment for large Iris decoder buffers.
+    "iommu.max_align_shift=9"
   ];
 
   # Native NixOS root in the former Android userdata partition.

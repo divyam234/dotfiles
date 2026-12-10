@@ -1,0 +1,52 @@
+Subject: [PATCH] iommu/iova: allow opt-in maximum alignment order
+
+Adapt Georgi Djakov's 2021 IOVA alignment tuning proposal for large
+multimedia buffers. Preserve the existing default, and bound the
+boot parameter to avoid invalid shifts and preserve cached range
+alignment.
+
+Link: https://lkml.rescloud.iu.edu/2110.1/06155.html
+
+diff --git a/drivers/iommu/iova.c b/drivers/iommu/iova.c
+--- a/drivers/iommu/iova.c
++++ b/drivers/iommu/iova.c
+@@ -20,5 +20,24 @@
+ #define IOVA_RANGE_CACHE_MAX_SIZE 6	/* log of max cached IOVA range size (in pages) */
+ 
++static unsigned int iova_max_align_order __ro_after_init;
++
++static int __init iova_set_max_align_order(char *str)
++{
++	unsigned int order;
++	int ret;
++
++	if (!str)
++		return -EINVAL;
++	ret = kstrtouint(str, 10, &order);
++	if (ret)
++		return ret;
++	if (order && (order < 5 || order > 9))
++		return -EINVAL;
++	iova_max_align_order = order;
++	return 0;
++}
++early_param("iommu.max_align_shift", iova_set_max_align_order);
++
+ static bool iova_rcache_insert(struct iova_domain *iovad,
+ 			       unsigned long pfn,
+ 			       unsigned long size);
+@@ -173,6 +192,12 @@
+ 	unsigned long high_pfn = limit_pfn, low_pfn = iovad->start_pfn;
+ 
+-	if (size_aligned)
+-		align_mask <<= fls_long(size - 1);
++	if (size_aligned) {
++		unsigned int shift = fls_long(size - 1);
++
++		if (iova_max_align_order)
++			shift = min_t(unsigned int, shift,
++				      iova_max_align_order + PAGE_SHIFT - iova_shift(iovad));
++		align_mask <<= shift;
++	}
+ 
+ 	/* Walk the tree backwards */
