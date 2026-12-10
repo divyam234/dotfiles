@@ -25,8 +25,6 @@ stdenv.mkDerivation {
 
   patches = [
     ./gen1-encoder.patch
-    ./vp8-decode.patch
-    ./vp8-encode.patch
   ];
 
   strictDeps = true;
