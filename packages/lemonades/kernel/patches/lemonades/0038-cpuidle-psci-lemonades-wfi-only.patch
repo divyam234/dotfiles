@@ -1,0 +1,38 @@
+Subject: [PATCH] cpuidle: psci: keep WFI-only CPUs registered on Lemonades
+
+Avoid rolling back all CPUs when the disabled gold rail state leaves no
+usable deep idle states. Preserve WFI and CPU domain attachment without
+selecting domain suspend for a WFI-only CPU.
+
+--- a/drivers/cpuidle/cpuidle-psci.c
++++ b/drivers/cpuidle/cpuidle-psci.c
+@@ -261,1 +261,5 @@
+-	psci_cpuidle_use_syscore = true;
++	psci_cpuidle_use_syscore = true;
++
++	/* WFI-only CPUs must not enter domain power collapse. */
++	if (state_count == 1)
++		return 0;
+@@ -391,10 +395,12 @@
+-	/*
+-	 * If no DT idle states are detected (ret == 0) let the driver
+-	 * initialization fail accordingly since there is no reason to
+-	 * initialize the idle driver if only wfi is supported, the
+-	 * default archictectural back-end already executes wfi
+-	 * on idle entry.
+-	 */
+-	ret = dt_init_idle_driver(drv, psci_idle_state_match, 1);
+-	if (ret <= 0)
+-		return ret ? : -ENODEV;
++	/*
++	 * Normally the architectural idle fallback is enough for WFI.
++	 * On Lemonades keep a WFI-only driver for CPUs whose deep idle
++	 * state is disabled, so registration of other CPUs can succeed.
++	 */
++	ret = dt_init_idle_driver(drv, psci_idle_state_match, 1);
++	if (ret < 0)
++		return ret;
++	if (!ret && !of_machine_is_compatible("oneplus,lemonades"))
++		return -ENODEV;
++	if (!ret)
++		pr_info("CPU %d: WFI-only idle driver\n", cpu);

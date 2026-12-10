@@ -1,0 +1,143 @@
+Subject: [PATCH] media: iris: validate Gen1 responses and preserve teardown errors
+
+Balance runtime PM references on resume failure, distinguish system errors
+from stale session events, prevent flush counter wraparound, and preserve
+STOP and RELEASE_RESOURCES failures. Reinitialize core completion before
+boot and report failed firmware initialization promptly. Log close errors;
+full DMA quiescence on failed shutdown needs separate recovery work.
+
+--- a/drivers/media/platform/qcom/iris/iris_hfi_queue.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_queue.c
+@@ -133,3 +133,3 @@
+-	ret = pm_runtime_resume_and_get(core->dev);
+-	if (ret < 0)
+-		goto exit;
++	ret = pm_runtime_resume_and_get(core->dev);
++	if (ret < 0)
++		return ret;
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+@@ -383,6 +383,4 @@
+-	if (pkt->error_type != HFI_ERR_NONE) {
+-		core->state = IRIS_CORE_ERROR;
+-		return;
+-	}
+-
+-	complete(&core->core_init_done);
++	if (pkt->error_type != HFI_ERR_NONE)
++		core->state = IRIS_CORE_ERROR;
++
++	complete(&core->core_init_done);
+@@ -803,2 +801,6 @@
+-	case HFI_MSG_EVENT_NOTIFY:
+-		pkt = (struct hfi_session_pkt *)hdr;
++	case HFI_MSG_EVENT_NOTIFY:
++		if (((struct hfi_msg_event_notify_pkt *)hdr)->event_id == HFI_EVENT_SYS_ERROR) {
++			iris_hfi_gen1_sys_event_notify(core, hdr);
++			break;
++		}
++		pkt = (struct hfi_session_pkt *)hdr;
+@@ -811,3 +813,4 @@
+-		} else {
+-			iris_hfi_gen1_sys_event_notify(core, hdr);
+-		}
++		} else {
++			dev_dbg(dev, "Ignoring event for unknown session %x\n",
++				pkt->shdr.session_id);
++		}
+@@ -841,2 +844,5 @@
+-				if (!(--inst->flush_responses_pending))
+-					complete(&inst->flush_completion);
++				if (!inst->flush_responses_pending)
++					dev_warn_ratelimited(dev, "Unexpected flush response for session %x\n",
++							     inst->session_id);
++				else if (!--inst->flush_responses_pending)
++					complete(&inst->flush_completion);
+--- a/drivers/media/platform/qcom/iris/iris_core.c
++++ b/drivers/media/platform/qcom/iris/iris_core.c
+@@ -50,4 +50,4 @@
+-	return 0;
+-}
+-
+-int iris_core_init(struct iris_core *core)
++	return READ_ONCE(core->state) == IRIS_CORE_ERROR ? -EIO : 0;
++}
++
++int iris_core_init(struct iris_core *core)
+@@ -67,3 +67,4 @@
+-	core->state = IRIS_CORE_INIT;
+-
+-	ret = iris_hfi_queues_init(core);
++	reinit_completion(&core->core_init_done);
++	core->state = IRIS_CORE_INIT;
++
++	ret = iris_hfi_queues_init(core);
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen2_response.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen2_response.c
+@@ -296,6 +296,4 @@
+-	if (!(pkt->flags & HFI_FW_FLAGS_SUCCESS)) {
+-		core->state = IRIS_CORE_ERROR;
+-		return 0;
+-	}
+-
+-	complete(&core->core_init_done);
++	if (!(pkt->flags & HFI_FW_FLAGS_SUCCESS))
++		core->state = IRIS_CORE_ERROR;
++
++	complete(&core->core_init_done);
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -228,5 +228,7 @@
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			reinit_completion(&inst->completion);
+-			iris_hfi_gen1_packet_session_cmd(inst, &pkt,
+-							 HFI_CMD_SESSION_RELEASE_RESOURCES);
++				ret = iris_wait_for_session_response(inst, false);
++			if (ret)
++				return ret;
++
++			reinit_completion(&inst->completion);
++			iris_hfi_gen1_packet_session_cmd(inst, &pkt,
++							 HFI_CMD_SESSION_RELEASE_RESOURCES);
+@@ -235,3 +237,5 @@
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
++				ret = iris_wait_for_session_response(inst, false);
++			if (ret)
++				return ret;
++
++			iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
+@@ -252,5 +256,7 @@
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			reinit_completion(&inst->completion);
+-			iris_hfi_gen1_packet_session_cmd(inst, &pkt,
+-							 HFI_CMD_SESSION_RELEASE_RESOURCES);
++				ret = iris_wait_for_session_response(inst, false);
++			if (ret)
++				return ret;
++
++			reinit_completion(&inst->completion);
++			iris_hfi_gen1_packet_session_cmd(inst, &pkt,
++							 HFI_CMD_SESSION_RELEASE_RESOURCES);
+@@ -259,3 +265,5 @@
+-				ret = iris_wait_for_session_response(inst, false);
+-
+-			iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
++				ret = iris_wait_for_session_response(inst, false);
++			if (ret)
++				return ret;
++
++			iris_inst_change_sub_state(inst, IRIS_INST_SUB_LOAD_RESOURCES, 0);
+--- a/drivers/media/platform/qcom/iris/iris_vidc.c
++++ b/drivers/media/platform/qcom/iris/iris_vidc.c
+@@ -269,2 +269,5 @@
+-	if (wait_for_response)
+-		iris_wait_for_session_response(inst, false);
++	if (wait_for_response)
++		ret = iris_wait_for_session_response(inst, false);
++	if (ret)
++		dev_err(inst->core->dev, "Session %x close failed: %d\n",
++			inst->session_id, ret);

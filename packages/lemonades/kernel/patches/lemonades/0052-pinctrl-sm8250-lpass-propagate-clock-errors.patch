@@ -1,0 +1,72 @@
+Subject: [PATCH] pinctrl: qcom: sm8250: propagate LPASS clock vote failures
+
+The legacy PM clock helper logs clock-enable failures but returns success,
+allowing LPI register accesses while the DSP has rejected clock votes.
+Use the bulk clock API for SM8250, which propagates errors and unwinds
+partial enables. Leave other LPI variants unchanged.
+
+--- a/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c
++++ b/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c
+@@ -30,2 +30,4 @@
+-	struct device *dev;
+-	struct pinctrl_dev *ctrl;
++	struct device *dev;
++	struct clk_bulk_data *clks;
++	int num_clks;
++	struct pinctrl_dev *ctrl;
+@@ -538,7 +540,16 @@
+-	ret = devm_pm_clk_create(dev);
+-	if (ret)
+-		return ret;
+-
+-	ret = of_pm_clk_add_clks(dev);
+-	if (ret < 0 && ret != -ENODEV)
+-		return ret;
++	if (of_device_is_compatible(dev->of_node, "qcom,sm8250-lpass-lpi-pinctrl")) {
++		/* Unlike pm_clk_resume(), bulk enable propagates DSP vote failures. */
++		pctrl->num_clks = devm_clk_bulk_get_all(dev, &pctrl->clks);
++		if (pctrl->num_clks < 0)
++			return dev_err_probe(dev, pctrl->num_clks, "LPASS clocks unavailable\n");
++		if (pctrl->num_clks != 2)
++			return dev_err_probe(dev, -EINVAL, "Expected core and audio clocks\n");
++	} else {
++		ret = devm_pm_clk_create(dev);
++		if (ret)
++			return ret;
++
++		ret = of_pm_clk_add_clks(dev);
++		if (ret < 0 && ret != -ENODEV)
++			return ret;
++	}
+@@ -592,1 +603,18 @@
+-EXPORT_SYMBOL_GPL(lpi_pinctrl_probe);
++EXPORT_SYMBOL_GPL(lpi_pinctrl_probe);
++
++int lpi_pinctrl_runtime_resume(struct device *dev)
++{
++	struct lpi_pinctrl *pctrl = dev_get_drvdata(dev);
++
++	return clk_bulk_prepare_enable(pctrl->num_clks, pctrl->clks);
++}
++EXPORT_SYMBOL_GPL(lpi_pinctrl_runtime_resume);
++
++int lpi_pinctrl_runtime_suspend(struct device *dev)
++{
++	struct lpi_pinctrl *pctrl = dev_get_drvdata(dev);
++
++	clk_bulk_disable_unprepare(pctrl->num_clks, pctrl->clks);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(lpi_pinctrl_runtime_suspend);
+--- a/drivers/pinctrl/qcom/pinctrl-lpass-lpi.h
++++ b/drivers/pinctrl/qcom/pinctrl-lpass-lpi.h
+@@ -146,1 +146,3 @@
+-void lpi_pinctrl_remove(struct platform_device *pdev);
++void lpi_pinctrl_remove(struct platform_device *pdev);
++int lpi_pinctrl_runtime_resume(struct device *dev);
++int lpi_pinctrl_runtime_suspend(struct device *dev);
+--- a/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c
++++ b/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c
+@@ -140,1 +140,1 @@
+-	RUNTIME_PM_OPS(pm_clk_suspend, pm_clk_resume, NULL)
++	RUNTIME_PM_OPS(lpi_pinctrl_runtime_suspend, lpi_pinctrl_runtime_resume, NULL)

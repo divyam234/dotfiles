@@ -17,10 +17,8 @@ in
   # DRM driver brings the panel up and fbcon attaches to it.
   boot.kernelParams = [
     "console=tty0"
-    # Allow backtraces even when a CPU has masked normal interrupts.
-    "irqchip.gicv3_pseudo_nmi=1"
-    # Avoid excessive IOVA alignment for large Iris decoder buffers.
-    "iommu.max_align_shift=9"
+    # Isolate GIC priority masking and PMU pseudo-NMI instability.
+    "irqchip.gicv3_pseudo_nmi=0"
   ];
 
   # Native NixOS root in the former Android userdata partition.

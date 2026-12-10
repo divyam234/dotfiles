@@ -94,8 +94,65 @@ iris-vaapi/gen1-10bit-03-nv21-encoder-input.patch
 iris-vaapi/gen1-10bit-04-encoder-buffer-sizing.patch
 iris-vaapi/gen1-10bit-05-p010-qc10c-encode.patch
 
-# Opt-in IOVA alignment limit for large Gen1 8K decoder buffers.
+# Limit large IOVA alignment only for SM8250 Iris DMA allocations.
 iris-vaapi/0034-iommu-iova-opt-in-max-alignment.patch
 
 # Use VP8-specific Gen1 firmware quantization limits.
 iris-vaapi/0035-media-iris-gen1-vp8-qp-range.patch
+
+# Inspect firmware EPSS rows before porting downstream thermal index selection.
+lemonades/0036-cpufreq-qcom-log-epss-lut.patch
+
+# LineageOS Kona thermal-index selection, adapted to mainline.
+lemonades/0037-cpufreq-qcom-kona-thermal-indices.patch
+
+# Keep modern PSCI idle registration when gold rail collapse is disabled.
+lemonades/0038-cpuidle-psci-lemonades-wfi-only.patch
+
+# Honor automatic Lucid PLL update mode as in downstream Kona.
+lemonades/0039-clk-qcom-lucid-automatic-update.patch
+
+# Propagate GMU power, clock, firmware and OPP failures.
+lemonades/0040-drm-msm-gmu-propagate-errors.patch
+
+# Propagate UFS PHY power and Hibern8 failures.
+lemonades/0041-ufs-qcom-propagate-phy-hibern8-errors.patch
+
+# Validate BCM initialization and propagate interconnect vote failures.
+lemonades/0042-interconnect-qcom-propagate-bcm-errors.patch
+
+# Keep RPMh requests alive across delayed hardware completion.
+lemonades/0043-soc-qcom-rpmh-request-lifetime.patch
+
+# Serialize LMh interrupt and polling lifecycle during CPU hotplug.
+lemonades/0044-cpufreq-qcom-lmh-irq-lifecycle.patch
+
+# Preserve video encoder vblank IRQs and validate frame completion.
+lemonades/0045-drm-msm-dpu-video-vblank-recovery.patch
+
+# Log PM8150 latched reset reasons without altering the hardware.
+lemonades/0046-power-reset-qcom-pon-log-reset-reasons.patch
+
+# Harden Iris response accounting and teardown errors.
+iris-vaapi/0047-media-iris-response-and-teardown-errors.patch
+
+# Drain Iris callbacks and retain HFI memory on failed shutdown.
+iris-vaapi/0048-media-iris-teardown-callbacks.patch
+
+# Serialize Iris lifecycle and validate firmware queue bounds.
+iris-vaapi/0049-media-iris-lifecycle-ring-validation.patch
+
+# Propagate GPU, PAS and PCIe errors and serialize FastRPC responses.
+lemonades/0050-qcom-driver-error-paths.patch
+
+# Prevent Iris IRQ lock inversion and propagate firmware response errors.
+iris-vaapi/0051-media-iris-irq-shutdown-response-errors.patch
+
+# Do not access LPASS registers after rejected DSP clock votes.
+lemonades/0052-pinctrl-sm8250-lpass-propagate-clock-errors.patch
+
+# Serialize FastRPC transport removal and retain outstanding context ownership.
+lemonades/0053-misc-fastrpc-serialize-transport-teardown.patch
+
+# Confirm firmware DMA ownership before releasing session buffers.
+iris-vaapi/0054-media-iris-confirm-quiescence-before-buffer-release.patch

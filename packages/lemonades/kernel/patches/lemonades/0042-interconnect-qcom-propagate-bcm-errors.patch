@@ -1,0 +1,207 @@
+Subject: [PATCH] interconnect: qcom: validate BCM setup and propagate vote errors
+
+Fall back to conservative initial votes if RPMh readback fails, validate
+command DB data before publishing an initialized BCM, and propagate
+commit errors. Bound the initial bandwidth conversion and avoid caching
+failed DPU performance updates.
+
+--- a/drivers/interconnect/qcom/bcm-voter.c
++++ b/drivers/interconnect/qcom/bcm-voter.c
+@@ -258,1 +258,1 @@
+-void qcom_icc_bcm_get_bw(struct bcm_voter *voter,
++int qcom_icc_bcm_get_bw(struct bcm_voter *voter,
+@@ -282,4 +282,5 @@
+-out:
+-	mutex_unlock(&voter->lock);
+-}
+-EXPORT_SYMBOL_GPL(qcom_icc_bcm_get_bw);
++out:
++	mutex_unlock(&voter->lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qcom_icc_bcm_get_bw);
+--- a/drivers/interconnect/qcom/bcm-voter.h
++++ b/drivers/interconnect/qcom/bcm-voter.h
+@@ -16,1 +16,1 @@
+-void qcom_icc_bcm_get_bw(struct bcm_voter *voter, struct qcom_icc_bcm *bcm);
++int qcom_icc_bcm_get_bw(struct bcm_voter *voter, struct qcom_icc_bcm *bcm);
+--- a/drivers/interconnect/qcom/icc-rpmh.c
++++ b/drivers/interconnect/qcom/icc-rpmh.c
+@@ -133,3 +133,1 @@
+-	qcom_icc_bcm_voter_commit(qp->voter);
+-
+-	return 0;
++	return qcom_icc_bcm_voter_commit(qp->voter);
+@@ -174,1 +172,1 @@
+-				avg_max = max(avg_max, x);
++				avg_max = max_t(u32, avg_max, min_t(u64, x, INT_MAX));
+@@ -183,1 +181,1 @@
+-				peak_max = max(peak_max, y);
++				peak_max = max_t(u32, peak_max, min_t(u64, y, INT_MAX));
+@@ -204,3 +202,4 @@
+-	const struct bcm_db *data;
+-	size_t data_count;
+-	int i;
++	const struct bcm_db *data;
++	size_t data_count;
++	u32 addr;
++	int i;
+@@ -212,2 +211,2 @@
+-	bcm->addr = cmd_db_read_addr(bcm->name);
+-	if (!bcm->addr) {
++	addr = cmd_db_read_addr(bcm->name);
++	if (!addr) {
+@@ -225,1 +224,1 @@
+-	if (!data_count) {
++	if (data_count < sizeof(*data)) {
+@@ -231,2 +230,7 @@
+-	bcm->aux_data = *data;
+-	INIT_LIST_HEAD(&bcm->list);
++	if (!bcm->enable_mask && (!le32_to_cpu(data->unit) || !le16_to_cpu(data->width))) {
++		dev_err(dev, "%s invalid BCM unit or width\n", bcm->name);
++		return -EINVAL;
++	}
++
++	bcm->aux_data = *data;
++	INIT_LIST_HEAD(&bcm->list);
+@@ -242,6 +246,7 @@
+-		qn->num_bcms++;
+-	}
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(qcom_icc_bcm_init);
++		qn->num_bcms++;
++	}
++
++	bcm->addr = addr;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qcom_icc_bcm_init);
+@@ -335,2 +340,10 @@
+-		qcom_icc_bcm_init(qp->bcms[i], dev);
+-		qcom_icc_bcm_get_bw(qp->voter, qp->bcms[i]);
++		ret = qcom_icc_bcm_init(qp->bcms[i], dev);
++		if (ret)
++			return ret;
++		ret = qcom_icc_bcm_get_bw(qp->voter, qp->bcms[i]);
++		if (ret) {
++			/* Fall back to the original conservative initial votes. */
++			provider->get_bw = NULL;
++			dev_warn(dev, "BCM %s readback failed: %d; using initial max votes\n",
++				 qp->bcms[i]->name, ret);
++		}
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
+@@ -215,1 +215,34 @@
+-static int _dpu_core_perf_crtc_update_bus(struct dpu_kms *kms,
++int dpu_core_perf_set_bw(struct dpu_kms *kms, u32 avg, u32 peak)
++{
++	u32 old_avg[ARRAY_SIZE(kms->path)], old_peak[ARRAY_SIZE(kms->path)];
++	int i, ret, rollback;
++
++	mutex_lock(&kms->bw_lock);
++	memcpy(old_avg, kms->path_avg_bw, sizeof(old_avg));
++	memcpy(old_peak, kms->path_peak_bw, sizeof(old_peak));
++	for (i = 0; i < kms->num_paths; i++) {
++		ret = icc_set_bw(kms->path[i], avg, peak);
++		if (ret)
++			goto rollback_votes;
++		kms->path_avg_bw[i] = avg;
++		kms->path_peak_bw[i] = peak;
++	}
++	ret = 0;
++	goto unlock;
++
++rollback_votes:
++	while (i--) {
++		rollback = icc_set_bw(kms->path[i], old_avg[i], old_peak[i]);
++		if (rollback) {
++			DPU_ERROR("failed to restore ICC path %d: %d\n", i, rollback);
++			continue;
++		}
++		kms->path_avg_bw[i] = old_avg[i];
++		kms->path_peak_bw[i] = old_peak[i];
++	}
++unlock:
++	mutex_unlock(&kms->bw_lock);
++	return ret;
++}
++
++static int _dpu_core_perf_crtc_update_bus(struct dpu_kms *kms,
+@@ -219,2 +252,1 @@
+-	int i, ret = 0;
+-	u32 avg_bw;
++	u32 avg_bw;
+@@ -241,4 +273,1 @@
+-	for (i = 0; i < kms->num_paths; i++)
+-		icc_set_bw(kms->path[i], avg_bw, peak_bw);
+-
+-	return ret;
++	return dpu_core_perf_set_bw(kms, avg_bw, peak_bw);
+@@ -313,1 +342,1 @@
+-	struct dpu_core_perf_params *new, *old;
++	struct dpu_core_perf_params *new, *old, saved;
+@@ -334,2 +363,3 @@
+-	old = &dpu_crtc->cur_perf;
+-	new = &dpu_cstate->new_perf;
++	old = &dpu_crtc->cur_perf;
++	saved = *old;
++	new = &dpu_cstate->new_perf;
+@@ -375,3 +405,4 @@
+-			DPU_ERROR("crtc-%d: failed to update bus bw vote\n",
+-				  crtc->base.id);
+-			return ret;
++			DPU_ERROR("crtc-%d: failed to update bus bw vote: %d\n",
++				  crtc->base.id, ret);
++			*old = saved;
++			return ret;
+@@ -399,2 +430,3 @@
+-			DPU_ERROR("failed to set core clock rate %llu\n", clk_rate);
+-			return ret;
++			DPU_ERROR("failed to set core clock rate %llu\n", clk_rate);
++			old->core_clk_rate = saved.core_clk_rate;
++			return ret;
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.h
+@@ -102,2 +102,5 @@
+-	struct icc_path *path[2];
+-	u32 num_paths;
++	struct icc_path *path[2];
++	u32 num_paths;
++	struct mutex bw_lock;
++	u32 path_avg_bw[2];
++	u32 path_peak_bw[2];
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.h
+@@ -72,1 +72,2 @@
+-struct dpu_kms;
++struct dpu_kms;
++int dpu_core_perf_set_bw(struct dpu_kms *kms, u32 avg, u32 peak);
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1393,3 +1393,4 @@
+-	dpu_kms->pdev = pdev;
+-
+-	ret = devm_pm_opp_set_clkname(dev, "core");
++	dpu_kms->pdev = pdev;
++	mutex_init(&dpu_kms->bw_lock);
++
++	ret = devm_pm_opp_set_clkname(dev, "core");
+@@ -1434,3 +1435,3 @@
+-static int __maybe_unused dpu_runtime_suspend(struct device *dev)
+-{
+-	int i;
++static int __maybe_unused dpu_runtime_suspend(struct device *dev)
++{
++	int ret;
+@@ -1441,4 +1442,5 @@
+-	clk_bulk_disable_unprepare(dpu_kms->num_clocks, dpu_kms->clocks);
+-
+-	for (i = 0; i < dpu_kms->num_paths; i++)
+-		icc_set_bw(dpu_kms->path[i], 0, 0);
++	ret = dpu_core_perf_set_bw(dpu_kms, 0, 0);
++	if (ret)
++		return ret;
++
++	clk_bulk_disable_unprepare(dpu_kms->num_clocks, dpu_kms->clocks);

@@ -1,0 +1,285 @@
+Subject: [PATCH] misc: fastrpc: serialize transport teardown and own invoke references
+
+Serialize rpmsg_send against channel removal. Do not copy output after a
+failed invocation. Drop caller references on timeout while keeping DSP
+references until a real completion. Transport removal alone cannot certify
+that the remote processor has stopped DMA.
+
+--- a/drivers/misc/fastrpc.c
++++ b/drivers/misc/fastrpc.c
+@@ -272,1 +272,2 @@
+-	bool response_received;
++	bool response_received;
++	bool send_pending;
+@@ -308,2 +309,4 @@
+-	struct rpmsg_device *rpdev;
+-	struct fastrpc_session_ctx session[FASTRPC_MAX_SESSIONS];
++	struct rpmsg_device *rpdev;
++	struct device *dev;
++	struct mutex tx_lock;
++	struct fastrpc_session_ctx session[FASTRPC_MAX_SESSIONS];
+@@ -533,1 +536,1 @@
+-	struct device *rdev = &fl->cctx->rpdev->dev;
++	struct device *rdev = fl->cctx->dev;
+@@ -544,2 +547,4 @@
+-	idr_destroy(&cctx->ctx_idr);
+-	kfree(cctx);
++	idr_destroy(&cctx->ctx_idr);
++	mutex_destroy(&cctx->tx_lock);
++	put_device(cctx->dev);
++	kfree(cctx);
+@@ -558,1 +563,3 @@
+-static void fastrpc_context_put(struct fastrpc_invoke_ctx *ctx);
++static void fastrpc_context_put(struct fastrpc_invoke_ctx *ctx);
++static void fastrpc_session_free(struct fastrpc_channel_ctx *cctx,
++				 struct fastrpc_session_ctx *session);
+@@ -582,2 +589,4 @@
+-	fastrpc_channel_ctx_put(fl->cctx);
+-	mutex_destroy(&fl->mutex);
++	/* Outstanding invocations retain their user's context-bank reservation. */
++	fastrpc_session_free(fl->cctx, fl->sctx);
++	fastrpc_channel_ctx_put(fl->cctx);
++	mutex_destroy(&fl->mutex);
+@@ -740,3 +749,4 @@
+-	INIT_WORK(&ctx->put_work, fastrpc_context_put_wq);
+-
+-	spin_lock(&user->lock);
++	INIT_WORK(&ctx->put_work, fastrpc_context_put_wq);
++	kref_init(&ctx->refcount);
++
++	spin_lock(&user->lock);
+@@ -756,5 +766,3 @@
+-	spin_unlock_irqrestore(&cctx->lock, flags);
+-
+-	kref_init(&ctx->refcount);
+-
+-	return ctx;
++	spin_unlock_irqrestore(&cctx->lock, flags);
++
++	return ctx;
+@@ -1263,2 +1271,4 @@
+-	struct fastrpc_msg *msg = &ctx->msg;
+-	int ret;
++	struct fastrpc_msg *msg = &ctx->msg;
++	unsigned long flags;
++	bool drop = false;
++	int ret;
+@@ -1277,9 +1287,23 @@
+-	msg->size = roundup(ctx->msg_sz, PAGE_SIZE);
+-	fastrpc_context_get(ctx);
+-
+-	ret = rpmsg_send(cctx->rpdev->ept, (void *)msg, sizeof(*msg));
+-
+-	if (ret)
+-		fastrpc_context_put(ctx);
+-
+-	return ret;
++	msg->size = roundup(ctx->msg_sz, PAGE_SIZE);
++	mutex_lock(&cctx->tx_lock);
++	if (!cctx->rpdev) {
++		mutex_unlock(&cctx->tx_lock);
++		return -EPIPE;
++	}
++	spin_lock_irqsave(&cctx->lock, flags);
++	fastrpc_context_get(ctx);
++	ctx->send_pending = true;
++	spin_unlock_irqrestore(&cctx->lock, flags);
++
++	ret = rpmsg_send(cctx->rpdev->ept, (void *)msg, sizeof(*msg));
++	if (ret) {
++		spin_lock_irqsave(&cctx->lock, flags);
++		drop = ctx->send_pending;
++		ctx->send_pending = false;
++		spin_unlock_irqrestore(&cctx->lock, flags);
++	}
++	mutex_unlock(&cctx->tx_lock);
++	if (drop)
++		fastrpc_context_put(ctx);
++
++	return ret;
+@@ -1305,1 +1329,1 @@
+-				       (val == FASTRPC_POLL_RESPONSE) || ctx->is_work_done, 1,
++				       (val == FASTRPC_POLL_RESPONSE) || smp_load_acquire(&ctx->is_work_done), 1,
+@@ -1313,2 +1337,12 @@
+-		ctx->is_work_done = true;
+-		ctx->retval = 0;
++		unsigned long flags;
++		struct fastrpc_channel_ctx *cctx = ctx->cctx;
++
++		spin_lock_irqsave(&cctx->lock, flags);
++		if (ctx->send_pending && cctx->rpdev) {
++			ctx->send_pending = false;
++			ctx->response_received = true;
++			WRITE_ONCE(ctx->retval, 0);
++			smp_store_release(&ctx->is_work_done, true);
++			schedule_work(&ctx->put_work);
++		}
++		spin_unlock_irqrestore(&cctx->lock, flags);
+@@ -1366,2 +1400,2 @@
+-	if (!fl->cctx->rpdev)
+-		return -EPIPE;
++	if (!READ_ONCE(fl->cctx->rpdev))
++		return -EPIPE;
+@@ -1400,3 +1434,8 @@
+-	/* make sure that all memory writes by DSP are seen by CPU */
+-	dma_rmb();
+-	/* populate all the output buffers with results */
++	/* A disconnected or failed invocation has no valid output. */
++	err = READ_ONCE(ctx->retval);
++	if (err)
++		goto bail;
++
++	/* make sure that all memory writes by DSP are seen by CPU */
++	dma_rmb();
++	/* populate all the output buffers with results */
+@@ -1413,7 +1452,5 @@
+-	if (err != -ERESTARTSYS && err != -ETIMEDOUT) {
+-		/* We are done with this compute context */
+-		spin_lock(&fl->lock);
+-		list_del(&ctx->node);
+-		spin_unlock(&fl->lock);
+-		fastrpc_context_put(ctx);
+-	}
++	/* The caller reference is independent of the outstanding DSP reference. */
++	spin_lock(&fl->lock);
++	list_del_init(&ctx->node);
++	spin_unlock(&fl->lock);
++	fastrpc_context_put(ctx);
+@@ -1446,1 +1483,1 @@
+-			dev_err(&fl->cctx->rpdev->dev, "Error: Untrusted application trying to offload to signed PD\n");
++			dev_err(fl->cctx->dev, "Error: Untrusted application trying to offload to signed PD\n");
+@@ -1683,9 +1720,12 @@
+-	spin_lock_irqsave(&cctx->lock, flags);
+-	for (i = 0; i < cctx->sesscount; i++) {
+-		if (!cctx->session[i].used && cctx->session[i].valid) {
+-			cctx->session[i].used = true;
+-			session = &cctx->session[i];
+-			break;
+-		}
+-	}
+-	spin_unlock_irqrestore(&cctx->lock, flags);
++	spin_lock_irqsave(&cctx->lock, flags);
++	if (cctx->rpdev) {
++		for (i = 0; i < cctx->sesscount; i++) {
++			if (!cctx->session[i].used && cctx->session[i].valid) {
++				cctx->session[i].used = true;
++				session = &cctx->session[i];
++				get_device(session->dev);
++				break;
++			}
++		}
++	}
++	spin_unlock_irqrestore(&cctx->lock, flags);
+@@ -1699,5 +1739,7 @@
+-	unsigned long flags;
+-
+-	spin_lock_irqsave(&cctx->lock, flags);
+-	session->used = false;
+-	spin_unlock_irqrestore(&cctx->lock, flags);
++	struct device *dev = session->dev;
++	unsigned long flags;
++
++	spin_lock_irqsave(&cctx->lock, flags);
++	session->used = false;
++	spin_unlock_irqrestore(&cctx->lock, flags);
++	put_device(dev);
+@@ -1734,2 +1776,1 @@
+-	fastrpc_session_free(cctx, fl->sctx);
+-	file->private_data = NULL;
++	file->private_data = NULL;
+@@ -1772,1 +1813,1 @@
+-		dev_err_ratelimited(&cctx->rpdev->dev, "No session available\n");
++		dev_err_ratelimited(cctx->dev, "No session available\n");
+@@ -1921,1 +1962,1 @@
+-		dev_info(&cctx->rpdev->dev,
++		dev_info(cctx->dev,
+@@ -1926,1 +1967,1 @@
+-		dev_dbg(&cctx->rpdev->dev, "Error: dsp information is incorrect err: %d\n", err);
++		dev_dbg(cctx->dev, "Error: dsp information is incorrect err: %d\n", err);
+@@ -1981,1 +2022,1 @@
+-		dev_err(&fl->cctx->rpdev->dev, "Error: invalid attribute: %d, err: %d\n",
++		dev_err(fl->cctx->dev, "Error: invalid attribute: %d, err: %d\n",
+@@ -2280,4 +2321,7 @@
+-	char __user *argp = (char __user *)arg;
+-	int err;
+-
+-	switch (cmd) {
++	char __user *argp = (char __user *)arg;
++	int err;
++
++	if (!READ_ONCE(fl->cctx->rpdev))
++		return -EPIPE;
++
++	switch (cmd) {
+@@ -2638,2 +2682,4 @@
+-	data->rpdev = rpdev;
+-	dev_set_drvdata(&rpdev->dev, data);
++	data->rpdev = rpdev;
++	data->dev = get_device(rdev);
++	mutex_init(&data->tx_lock);
++	dev_set_drvdata(&rpdev->dev, data);
+@@ -2641,3 +2687,6 @@
+-	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
+-	if (err)
+-		goto err_deregister_fdev;
++	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
++	if (err) {
++		mutex_destroy(&data->tx_lock);
++		put_device(data->dev);
++		goto err_deregister_fdev;
++	}
+@@ -2658,13 +2707,1 @@
+-static void fastrpc_notify_users(struct fastrpc_user *user)
+-{
+-	struct fastrpc_invoke_ctx *ctx;
+-
+-	spin_lock(&user->lock);
+-	list_for_each_entry(ctx, &user->pending, node) {
+-		ctx->retval = -EPIPE;
+-		complete(&ctx->work);
+-	}
+-	spin_unlock(&user->lock);
+-}
+-
+-static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
++static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
+@@ -2674,9 +2711,18 @@
+-	struct fastrpc_user *user;
+-	unsigned long flags;
+-
+-	/* No invocations past this point */
+-	spin_lock_irqsave(&cctx->lock, flags);
+-	cctx->rpdev = NULL;
+-	list_for_each_entry(user, &cctx->users, user)
+-		fastrpc_notify_users(user);
+-	spin_unlock_irqrestore(&cctx->lock, flags);
++	struct fastrpc_invoke_ctx *ctx;
++	unsigned long flags;
++	int id;
++
++	/* GLINK closes before the remote processor is necessarily stopped. */
++	mutex_lock(&cctx->tx_lock);
++	spin_lock_irqsave(&cctx->lock, flags);
++	WRITE_ONCE(cctx->rpdev, NULL);
++	idr_for_each_entry(&cctx->ctx_idr, ctx, id) {
++		if (!ctx->send_pending)
++			continue;
++		WRITE_ONCE(ctx->retval, -EPIPE);
++		smp_store_release(&ctx->is_work_done, true);
++		complete_all(&ctx->work);
++		/* Keep the DSP reference: transport closure does not prove DMA stopped. */
++	}
++	spin_unlock_irqrestore(&cctx->lock, flags);
++	mutex_unlock(&cctx->tx_lock);
+@@ -2770,1 +2816,1 @@
+-	if (ctx->response_received) {
++	if (ctx->response_received || !ctx->send_pending) {
+@@ -2774,3 +2820,5 @@
+-	ctx->response_received = true;
+-	ctx->retval = rsp->retval;
+-	ctx->is_work_done = true;
++	ctx->response_received = true;
++	ctx->send_pending = false;
++	if (cctx->rpdev)
++		WRITE_ONCE(ctx->retval, rsp->retval);
++	smp_store_release(&ctx->is_work_done, true);

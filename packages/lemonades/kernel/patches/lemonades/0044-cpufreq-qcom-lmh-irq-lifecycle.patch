@@ -1,0 +1,133 @@
+Subject: [PATCH] cpufreq: qcom-hw: serialize LMh IRQ and polling lifecycle
+
+Track the actual IRQ enable state under the existing mutex, shared with
+the threaded handler. Drain the handler before cancelling polling on
+policy teardown. Sample throttling on policy readiness and clear stale
+scheduler pressure on offline. Preserve hardware throttling and OPPs.
+
+--- a/drivers/cpufreq/qcom-cpufreq-hw.c
++++ b/drivers/cpufreq/qcom-cpufreq-hw.c
+@@ -58,1 +58,2 @@
+-	bool cancel_throttle;
++	bool cancel_throttle;
++	bool throttle_irq_enabled;
+@@ -338,2 +339,6 @@
+-	/*
+-	 * Get the h/w throttled frequency, normalize it using the
++	mutex_lock(&data->throttle_lock);
++	if (data->cancel_throttle)
++		goto out;
++
++	/*
++	 * Get the h/w throttled frequency, normalize it using the
+@@ -359,9 +364,1 @@
+-	/*
+-	 * In the unlikely case policy is unregistered do not enable
+-	 * polling or h/w interrupt
+-	 */
+-	mutex_lock(&data->throttle_lock);
+-	if (data->cancel_throttle)
+-		goto out;
+-
+-	/*
++	/*
+@@ -371,5 +368,9 @@
+-	if (throttled_freq >= qcom_cpufreq_get_freq(cpufreq_cpu_get_raw(cpu)))
+-		enable_irq(data->throttle_irq);
+-	else
+-		mod_delayed_work(system_highpri_wq, &data->throttle_work,
+-				 msecs_to_jiffies(10));
++	if (throttled_freq >= qcom_cpufreq_get_freq(policy)) {
++		if (!data->throttle_irq_enabled) {
++			data->throttle_irq_enabled = true;
++			enable_irq(data->throttle_irq);
++		}
++	} else {
++		mod_delayed_work(system_highpri_wq, &data->throttle_work,
++				 msecs_to_jiffies(10));
++	}
+@@ -393,3 +394,7 @@
+-	/* Disable interrupt and enable polling */
+-	disable_irq_nosync(c_data->throttle_irq);
+-	schedule_delayed_work(&c_data->throttle_work, 0);
++	mutex_lock(&c_data->throttle_lock);
++	if (!c_data->cancel_throttle && c_data->throttle_irq_enabled) {
++		/* Disable interrupt and enable polling. */
++		c_data->throttle_irq_enabled = false;
++		disable_irq_nosync(c_data->throttle_irq);
++		mod_delayed_work(system_highpri_wq, &c_data->throttle_work, 0);
++	}
+@@ -399,3 +404,4 @@
+-			       c_data->base + qcom_cpufreq.soc_data->reg_intr_clr);
+-
+-	return IRQ_HANDLED;
++			       c_data->base + qcom_cpufreq.soc_data->reg_intr_clr);
++	mutex_unlock(&c_data->throttle_lock);
++
++	return IRQ_HANDLED;
+@@ -463,3 +469,4 @@
+-	data->cancel_throttle = false;
+-
+-	mutex_init(&data->throttle_lock);
++	data->cancel_throttle = true;
++	data->throttle_irq_enabled = false;
++
++	mutex_init(&data->throttle_lock);
+@@ -472,2 +479,3 @@
+-		dev_err(&pdev->dev, "Error registering %s: %d\n", data->irq_name, ret);
+-		return 0;
++		dev_err(&pdev->dev, "Error registering %s: %d\n", data->irq_name, ret);
++		data->throttle_irq = -ENXIO;
++		return 0;
+@@ -493,5 +501,1 @@
+-	mutex_lock(&data->throttle_lock);
+-	data->cancel_throttle = false;
+-	mutex_unlock(&data->throttle_lock);
+-
+-	ret = irq_set_affinity_and_hint(data->throttle_irq, policy->cpus);
++	ret = irq_set_affinity_and_hint(data->throttle_irq, policy->cpus);
+@@ -512,7 +516,13 @@
+-	mutex_lock(&data->throttle_lock);
+-	data->cancel_throttle = true;
+-	mutex_unlock(&data->throttle_lock);
+-
+-	cancel_delayed_work_sync(&data->throttle_work);
+-	irq_set_affinity_and_hint(data->throttle_irq, NULL);
+-	disable_irq_nosync(data->throttle_irq);
++	mutex_lock(&data->throttle_lock);
++	data->cancel_throttle = true;
++	if (data->throttle_irq_enabled) {
++		data->throttle_irq_enabled = false;
++		disable_irq_nosync(data->throttle_irq);
++	}
++	mutex_unlock(&data->throttle_lock);
++
++	/* Drain the threaded IRQ before cancelling work it can queue. */
++	synchronize_irq(data->throttle_irq);
++	cancel_delayed_work_sync(&data->throttle_work);
++	irq_set_affinity_and_hint(data->throttle_irq, NULL);
++	arch_update_hw_pressure(policy->related_cpus, ULONG_MAX);
+@@ -528,1 +538,3 @@
+-	free_irq(data->throttle_irq, data);
++	qcom_cpufreq_hw_cpu_offline(data->policy);
++	free_irq(data->throttle_irq, data);
++	data->throttle_irq = -ENXIO;
+@@ -597,3 +609,3 @@
+-	dev_pm_opp_remove_all_dynamic(cpu_dev);
+-	dev_pm_opp_of_cpumask_remove_table(policy->related_cpus);
+-	qcom_cpufreq_hw_lmh_exit(data);
++	qcom_cpufreq_hw_lmh_exit(data);
++	dev_pm_opp_remove_all_dynamic(cpu_dev);
++	dev_pm_opp_of_cpumask_remove_table(policy->related_cpus);
+@@ -607,2 +619,9 @@
+-	if (data->throttle_irq >= 0)
+-		enable_irq(data->throttle_irq);
++	if (data->throttle_irq > 0) {
++		mutex_lock(&data->throttle_lock);
++		data->cancel_throttle = false;
++		if (!data->throttle_irq_enabled) {
++			/* Sample first, then arm the IRQ when throttling permits. */
++			mod_delayed_work(system_highpri_wq, &data->throttle_work, 0);
++		}
++		mutex_unlock(&data->throttle_lock);
++	}

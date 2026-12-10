@@ -40,29 +40,33 @@ in
 {
   boot.kernel.sysctl = {
     # Preserve lockup diagnostics without forcing a panic or automatic reboot.
+    "kernel.nmi_watchdog" = 0;
     "kernel.hardlockup_panic" = 0;
     "kernel.softlockup_panic" = 0;
     "kernel.panic_on_rcu_stall" = 0;
     "kernel.panic" = 0;
   };
+
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="devcoredump", KERNEL=="devcd*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="lemonades-gpu-dump@%k.service"
   '';
 
-  systemd.services."lemonades-gpu-dump@" = {
-    description = "Capture Lemonades GPU device coredump %i";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${gpuDump} %i";
-      LogsDirectory = "lemonades-gpu";
-      LogsDirectoryMode = "0700";
-      UMask = "0077";
-      TimeoutStartSec = 20;
-      TimeoutStopSec = 3;
+  systemd = {
+    services."lemonades-gpu-dump@" = {
+      description = "Capture Lemonades GPU device coredump %i";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${gpuDump} %i";
+        LogsDirectory = "lemonades-gpu";
+        LogsDirectoryMode = "0700";
+        UMask = "0077";
+        TimeoutStartSec = 20;
+        TimeoutStopSec = 3;
+      };
     };
-  };
 
-  systemd.tmpfiles.rules = [
-    "d /var/log/lemonades-gpu 0700 root root 7d"
-  ];
+    tmpfiles.rules = [
+      "d /var/log/lemonades-gpu 0700 root root 7d"
+    ];
+  };
 }
