@@ -17,7 +17,7 @@ PXE menu behaviour.
  
  #define MAX_TFTP_PATH_LEN 512
  
-@@ -1634,6 +1638,17 @@
+@@ -1634,6 +1638,21 @@
  	struct menu *m;
  	int err;
  
@@ -27,8 +27,12 @@ PXE menu behaviour.
 +	 * The calling bootcmd returns to the untimed diagnostic menu.
 +	 */
 +	choice = phone_generation_menu(cfg);
-+	if (choice)
++	if (choice) {
 +		label_boot(ctx, choice);
++		printf("\nBoot failed: %s\n", ((struct pxe_label *)choice)->name);
++		printf("Press a button to return to the main menu...\n");
++		(void)getchar();
++	}
 +	return;
 +#endif
 +

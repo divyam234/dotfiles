@@ -42,6 +42,8 @@ let
     # CONFIG_OF_UPSTREAM_BUILD_VENDOR is not set
     CONFIG_SYS_MALLOC_LEN=0x800000
     CONFIG_SYS_MALLOC_F_LEN=0x10000
+    # NixOS extlinux APPEND lines can exceed the default 512-byte buffer.
+    CONFIG_SYS_CBSIZE=2048
     CONFIG_ENV_USE_DEFAULT_ENV_TEXT_FILE=y
     CONFIG_ENV_IS_NOWHERE=y
     # CONFIG_REQUIRE_SERIAL_CONSOLE is not set
@@ -216,6 +218,7 @@ in
           ${lib.optionalString phoneMenu "QCOM_PHONE_MENU"} ${lib.escapeShellArgs requiredOptions}; do
           grep -qx "CONFIG_''${option}=y" ${uboot}/.config
         done
+        grep -qx 'CONFIG_SYS_CBSIZE=2048' ${uboot}/.config
         for option in MMC_WRITE FAT_WRITE EXT4_WRITE CMD_SAVEENV CMD_ERASEENV CMD_WRITE CMD_SCSI \
           FASTBOOT_FLASH DFU EFI_LOADER CMD_BOOTEFI ${lib.escapeShellArgs forbiddenOptions}; do
           if grep -qx "CONFIG_''${option}=y" ${uboot}/.config; then
