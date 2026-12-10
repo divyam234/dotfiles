@@ -1,5 +1,7 @@
 _: {
   den.hosts.aarch64-linux.lemonades = {
+    rcloneWebdav.cacheDir = "/mnt/drive/rclone";
+
     # Niri uses the external monitor for the docked desktop.
     outputs = [
       {

@@ -27,6 +27,17 @@ in
     fsType = "ext4";
   };
 
+  fileSystems."/mnt/drive" = {
+    device = "/dev/disk/by-uuid/ac2e4981-1234-40a9-80d0-f473eb1488ef";
+    fsType = "ext4";
+    options = [
+      "nofail"
+      "x-systemd.automount"
+      "x-gvfs-show"
+      "noatime"
+    ];
+  };
+
   # Hide stock Android/firmware partitions from desktop volume managers.
   # Match the internal UFS controller, not dynamically assigned sdX names.
   services.udev.extraRules = ''

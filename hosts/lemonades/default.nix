@@ -9,6 +9,7 @@
       den.aspects.security-workstation
       den.aspects.oci-base
       den.aspects.container-network
+      den.aspects.rclone-webdav
     ];
 
     nixos =
