@@ -1501,7 +1501,7 @@ diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts b/arch/arm64/
 new file mode 100644
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
-@@ -0,0 +1,341 @@
+@@ -0,0 +1,346 @@
 +// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
 +/*
 + * Copyright (c) 2026, The Linux Foundation.
@@ -1841,5 +1841,10 @@ new file mode 100644
 +};
 +
 +&big_cpu_sleep_0 {
++	status = "disabled";
++};
++
++/* Avoid unconfirmed silver rail collapse during freeze investigation. */
++&little_cpu_sleep_0 {
 +	status = "disabled";
 +};
