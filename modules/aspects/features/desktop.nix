@@ -30,7 +30,10 @@
       {
 
         networking.networkmanager.enable = true;
-        hardware.bluetooth.enable = true;
+        hardware.bluetooth = {
+          enable = true;
+          settings.General.Experimental = true;
+        };
         hardware.logitech.wireless.enable = true;
         programs.solaar.enable = true;
         security.polkit.enable = true;

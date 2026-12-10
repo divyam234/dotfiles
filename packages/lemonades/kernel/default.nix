@@ -156,6 +156,10 @@ let
     HID_GENERIC = yes;
     HIDRAW = yes;
     UHID = yes;
+    HID_BATTERY_STRENGTH = yes;
+    HID_LOGITECH = yes;
+    HID_LOGITECH_DJ = yes;
+    HID_LOGITECH_HIDPP = yes;
     USB_DWC3_DUAL_ROLE = yes;
     USB_ROLE_SWITCH = yes;
     TYPEC = yes;
@@ -215,6 +219,9 @@ let
     ATH11K_PCI = yes;
     BT_BREDR = yes;
     BT_LE = yes;
+    BT_HIDP = yes;
+    BT_RFCOMM = yes;
+    BT_RFCOMM_TTY = yes;
     BT_HCIUART = yes;
     BT_HCIUART_SERDEV = yes;
     BT_HCIUART_QCA = yes;
