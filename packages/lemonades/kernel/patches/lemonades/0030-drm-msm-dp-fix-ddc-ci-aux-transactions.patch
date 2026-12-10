@@ -6,6 +6,8 @@ address packets, so the DRM helper's final STOP never reaches the sink
 for a write. Use no_zero_sized to terminate the final payload instead.
 Keep the EDID segment and offset workaround and its existing STOP policy,
 including for the final read chunk.
+Limit NO_SEND_ADDR to the EDID workaround so other I2C-over-AUX
+transactions can use normal address handling.
 
 Experimental local fix; hardware verification required.
 ---
@@ -91,7 +93,7 @@ diff --git a/drivers/gpu/drm/msm/dp/dp_aux.c b/drivers/gpu/drm/msm/dp/dp_aux.c
 +
 +	aux->read = msg->request & (DP_AUX_I2C_READ & DP_AUX_NATIVE_READ);
 +	aux->cmd_busy = true;
-+	aux->no_send_addr = true;
++	aux->no_send_addr = edid;
 +
 +	/* Preserve the EDID sink workaround, but honor MOT for other I2C
 +	 * devices. The last payload must terminate the transaction.
