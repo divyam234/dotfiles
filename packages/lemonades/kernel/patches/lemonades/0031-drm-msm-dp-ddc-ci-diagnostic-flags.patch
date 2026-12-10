@@ -1,0 +1,54 @@
+Subject: [PATCH] drm/msm/dp: expose temporary DDC/CI AUX framing overrides
+
+Allow controlled testing of the hardware address and STOP suppression
+bits independently for DDC/CI reads and writes. Default -1 preserves
+the existing behavior. Other addresses and native AUX are unaffected.
+
+This is diagnostic instrumentation, not a verified DDC/CI fix.
+---
+diff --git a/drivers/gpu/drm/msm/dp/dp_aux.c b/drivers/gpu/drm/msm/dp/dp_aux.c
+--- a/drivers/gpu/drm/msm/dp/dp_aux.c
++++ b/drivers/gpu/drm/msm/dp/dp_aux.c
+@@ -5,6 +5,7 @@
+ 
+ #include <linux/delay.h>
+ #include <linux/iopoll.h>
++#include <linux/moduleparam.h>
+ #include <linux/phy/phy.h>
+ #include <drm/drm_print.h>
+ 
+@@ -12,6 +13,17 @@
+ #include "dp_reg.h"
+ #include "dp_aux.h"
+ 
++/* -1: automatic, 0..3: bit 0 suppresses address, bit 1 suppresses STOP. */
++static int ddc_read_flags = -1;
++static int ddc_write_flags = -1;
++
++module_param_named(ddc_read_flags, ddc_read_flags, int, 0600);
++MODULE_PARM_DESC(ddc_read_flags,
++		 "DDC/CI read framing override (-1 auto, 0..3)");
++module_param_named(ddc_write_flags, ddc_write_flags, int, 0600);
++MODULE_PARM_DESC(ddc_write_flags,
++		 "DDC/CI write framing override (-1 auto, 0..3)");
++
+ enum msm_dp_aux_err {
+ 	DP_AUX_ERR_NONE,
+ 	DP_AUX_ERR_ADDR,
+@@ -403,6 +415,16 @@
+ 	else
+ 		aux->no_send_stop = !!(msg->request & DP_AUX_I2C_MOT);
+ 
++	if (!native && msg->address == 0x37) {
++		int flags = aux->read ? READ_ONCE(ddc_read_flags) :
++				       READ_ONCE(ddc_write_flags);
++
++		if (flags >= 0 && flags <= 3) {
++			aux->no_send_addr = !!(flags & BIT(0));
++			aux->no_send_stop = !!(flags & BIT(1));
++		}
++	}
++
+ 	ret = msm_dp_aux_cmd_fifo_tx(aux, msg);
+ 	if (ret < 0) {
+ 		if (aux->native) {

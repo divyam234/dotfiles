@@ -52,6 +52,7 @@ dp-v3/0011-dispatch-native-irq-hpd-directly-to-msm-dp-irq-hpd-handle.patch
 
 # Local DDC/CI AUX transaction fix, on top of the DP v3 series.
 lemonades/0030-drm-msm-dp-fix-ddc-ci-aux-transactions.patch
+lemonades/0031-drm-msm-dp-ddc-ci-diagnostic-flags.patch
 
 # OnePlus 8 Pro Nura display fixes (246dbe0967e26b9255f3faaa9505f49b4cf98d69).
 # DPU resource-clean v2 in original upstream dependency order.
