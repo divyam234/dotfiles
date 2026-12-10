@@ -23,6 +23,8 @@ stdenv.mkDerivation {
     hash = "sha256-TUHbdZWO+JvsnsrW519pNNNpNteNgTh50NJz4OTFyM4=";
   };
 
+  patches = [ ./gen1-encoder.patch ];
+
   strictDeps = true;
 
   nativeBuildInputs = [
