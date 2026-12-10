@@ -157,6 +157,9 @@ let
     HIDRAW = yes;
     UHID = yes;
     HID_BATTERY_STRENGTH = yes;
+    NEW_LEDS = yes;
+    LEDS_CLASS = yes;
+    LEDS_CLASS_MULTICOLOR = yes;
     HID_LOGITECH = yes;
     HID_LOGITECH_DJ = yes;
     HID_LOGITECH_HIDPP = yes;
