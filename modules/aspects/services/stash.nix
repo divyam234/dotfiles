@@ -19,6 +19,7 @@
     nixos =
       {
         config,
+        containers,
         lib,
         pkgs,
         secrets,
@@ -59,6 +60,7 @@
                 }
                 // lib.optionalAttrs (command == "worker") {
                   STASH_CAMOFOX_URL = "http://camofox-browser:9377";
+                  STASH_EMBEDDING_URL = "http://host.containers.internal:8081/v1";
                 };
               volumes =
                 if command == "serve" then
@@ -86,6 +88,57 @@
         virtualisation.quadlet.containers = {
           stash = mkStash "serve";
           stash-worker = mkStash "worker";
+        };
+
+        networking.firewall.interfaces."br-${containers.networkName}".allowedTCPPorts = [ 8081 ];
+      };
+
+    homeManager =
+      { lib, pkgs, ... }:
+      let
+        # Keep the benchmarked weights fixed across llama.cpp updates.
+        embeddingModel = pkgs.fetchurl {
+          name = "stash-embeddinggemma-Q8_0.gguf";
+          url = "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf";
+          hash = "sha256-tc6dd6P8Szs5zLVkPDZ3eRHMTrRqZpYurfo/X2BJDWM=";
+        };
+      in
+      {
+        systemd.user.services.stash-embedding = {
+          Unit.Description = "Stash EmbeddingGemma inference server";
+          # The system-level Podman bridge may not exist when the user manager starts.
+          Unit.StartLimitIntervalSec = 0;
+          Service = {
+            Type = "simple";
+            ExecStart = lib.escapeShellArgs [
+              "${pkgs.llama-cpp}/bin/llama-server"
+              "--model"
+              "${embeddingModel}"
+              "--alias"
+              "embeddinggemma"
+              "--host"
+              "10.89.0.1"
+              "--port"
+              "8081"
+              "--embeddings"
+              "--pooling"
+              "mean"
+              "--gpu-layers"
+              "0"
+              "--ctx-size"
+              "32768"
+              "--parallel"
+              "32"
+              "--batch-size"
+              "4096"
+              "--ubatch-size"
+              "4096"
+            ];
+            Restart = "always";
+            RestartSec = "10s";
+            NoNewPrivileges = true;
+          };
+          Install.WantedBy = [ "default.target" ];
         };
       };
   };

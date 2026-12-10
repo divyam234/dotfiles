@@ -20,6 +20,8 @@ let
     "postgres"
     "redis"
     "siyuan"
+    "stash"
+    "stash-worker"
     "vaultwarden"
   ];
   names = builtins.attrNames netcup.virtualisation.quadlet.containers;
@@ -109,6 +111,7 @@ let
         && builtins.elem template.path container.containerConfig.environmentFiles
       )
     ) (builtins.attrNames host.virtualisation.quadlet.containers);
+  embeddingService = netcup.home-manager.users.bhunter.systemd.user.services.stash-embedding;
 in
 assert lib.all hasSecretEnvironmentPolicy [
   homelab
@@ -161,4 +164,31 @@ assert !(homelab.systemd.services.podman-auto-update.serviceConfig ? ExecStart);
 assert
   netcup.virtualisation.quadlet.containers.adguard-cli.containerConfig.networks
   == [ "container:gluetun" ];
+assert !(netcup.virtualisation.quadlet.containers ? stash-embedding);
+assert !(netcup.systemd.services ? stash-embedding);
+assert netcup.users.users.bhunter.linger;
+assert embeddingService.Install.WantedBy == [ "default.target" ];
+assert embeddingService.Unit.StartLimitIntervalSec == 0;
+assert embeddingService.Service.Restart == "always";
+assert lib.any (lib.hasInfix "/bin/llama-server") embeddingService.Service.ExecStart;
+assert lib.any (lib.hasInfix "10.89.0.1") embeddingService.Service.ExecStart;
+assert builtins.elem 8081 netcup.networking.firewall.interfaces.br-svc.allowedTCPPorts;
+assert !(builtins.elem 8081 netcup.networking.firewall.allowedTCPPorts);
+assert
+  netcup.virtualisation.quadlet.containers.stash-worker.containerConfig.environments.STASH_EMBEDDING_URL
+  == "http://host.containers.internal:8081/v1";
+assert
+  !(
+    netcup.virtualisation.quadlet.containers.stash-worker.secretEnvironment ? STASH_EMBEDDING_API_KEY
+  );
+assert
+  !(
+    netcup.virtualisation.quadlet.containers.stash-worker.containerConfig.environments
+      ? STASH_EMBEDDING_API_KEY
+  );
+assert lib.all (dependency: dependency != "stash-embedding.service") (
+  netcup.virtualisation.quadlet.containers.stash-worker.unitConfig.After
+  ++ (netcup.virtualisation.quadlet.containers.stash-worker.unitConfig.Wants or [ ])
+  ++ netcup.virtualisation.quadlet.containers.stash-worker.unitConfig.Requires
+);
 true
