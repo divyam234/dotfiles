@@ -1,16 +1,10 @@
-From 1ee293e28b25aeebb2b89e777ec4870238b63d60 Mon Sep 17 00:00:00 2001
-From: Kernel integration <kernel@localhost>
-Date: Fri, 11 Dec 2026 03:43:57 +0530
-Subject: [PATCH 31/48] power: supply: retain Lemonades MP2650 charge-limit
- driver without OTG
+Subject: [PATCH 31/48] power: supply: retain Lemonades MP2650 charge-limit driver
+
+Resolve battery capacity through a firmware node reference to the
+BQ28Z610 fuel gauge, rather than a hard-coded BQ27541 supply name.
+Retain the existing charge-limit driver without an OTG regulator.
 
 ---
- drivers/power/supply/Kconfig              |   6 +
- drivers/power/supply/Makefile             |   1 +
- drivers/power/supply/mps_mp2650_charger.c | 420 ++++++++++++++++++++++
- 3 files changed, 427 insertions(+)
- create mode 100644 drivers/power/supply/mps_mp2650_charger.c
-
 diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
 index b0eb69388..89b257c13 100644
 --- a/drivers/power/supply/Kconfig
@@ -42,10 +36,10 @@ index cb1d9b403..b05ea97f8 100644
  obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
 diff --git a/drivers/power/supply/mps_mp2650_charger.c b/drivers/power/supply/mps_mp2650_charger.c
 new file mode 100644
-index 000000000..6bcce6256
+index 000000000..3e29f5aa0
 --- /dev/null
 +++ b/drivers/power/supply/mps_mp2650_charger.c
-@@ -0,0 +1,420 @@
+@@ -0,0 +1,423 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Monolithic Power Systems MP2650 2S Buck-Boost Charge Limit & Bypass Driver
@@ -117,13 +111,16 @@ index 000000000..6bcce6256
 +	return i2c_smbus_write_byte_data(client, reg, next);
 +}
 +
-+static int mp2650_read_battery_capacity(void)
++static int mp2650_read_battery_capacity(struct mp2650_charger *chg)
 +{
 +	struct power_supply *bat;
 +	union power_supply_propval val;
 +	int ret;
 +
-+	bat = power_supply_get_by_name("bq27541-0");
++	bat = power_supply_get_by_reference(dev_fwnode(&chg->client->dev),
++					    "monitored-battery-supply");
++	if (IS_ERR(bat))
++		return PTR_ERR(bat);
 +	if (!bat)
 +		return -ENODEV;
 +
@@ -150,7 +147,7 @@ index 000000000..6bcce6256
 +		chg->limit_inhibited = false;
 +		want_enable = true;
 +	} else {
-+		cap = mp2650_read_battery_capacity();
++		cap = mp2650_read_battery_capacity(chg);
 +		if (cap >= 0) {
 +			if (cap >= chg->end_threshold)
 +				chg->limit_inhibited = true;

@@ -1,17 +1,12 @@
-From 17000b0ed936492d958172cbd7019f07cec45654 Mon Sep 17 00:00:00 2001
-From: Kernel integration <kernel@localhost>
-Date: Fri, 11 Dec 2026 03:43:35 +0530
-Subject: [PATCH 30/48] arm64: dts: qcom: adapt Nura OnePlus 8T board for
- Lemonades
+Subject: [PATCH 30/48] arm64: dts: qcom: adapt Nura Kebab board for Lemonades
 
-Retain device-specific firmware paths, factory Wi-Fi and local Bluetooth addresses, and prime CPU OPP. Use the PM8150B VBUS regulator rather than MP2650 OTG.
+Keep Nura CPU and regulator baseline. Match stock Lemonades firmware,
+local MACs, PM8008 I2C2 and charging wiring verified against LineageOS
+20828 (9a15643e7397578ccbc356a20e9cc25c02e114f6). Retain four DP lanes,
+PM8150B VBUS and deferred DSP startup. Use the available generic
+QCA6390 board data instead of an unavailable Kebab calibration variant.
+
 ---
- arch/arm64/boot/dts/qcom/Makefile             |   1 +
- .../dts/qcom/sm8250-oneplus-lemonades.dts     | 308 ++++++++++++++++++
- drivers/remoteproc/qcom_q6v5_pas.c            |   6 +
- 3 files changed, 315 insertions(+)
- create mode 100644 arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
-
 diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
 index 119a6c64f..9783c42e9 100644
 --- a/arch/arm64/boot/dts/qcom/Makefile
@@ -26,10 +21,10 @@ index 119a6c64f..9783c42e9 100644
  dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-sony-xperia-edo-pdx203.dtb
 diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
 new file mode 100644
-index 000000000..bc7b9e0cd
+index 000000000..f48a9e813
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
-@@ -0,0 +1,308 @@
+@@ -0,0 +1,304 @@
 +// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
 +/*
 + * Copyright (c) 2026, The Linux Foundation.
@@ -83,6 +78,8 @@ index 000000000..bc7b9e0cd
 +};
 +
 +&i2c2 {
++	status = "okay";
++
 +	pm8008: pmic@8 {
 +		compatible = "qcom,pm8008";
 +		reg = <0x8>;
@@ -174,15 +171,28 @@ index 000000000..bc7b9e0cd
 +		vcc-supply = <&vreg_l1c_1p8>;
 +		pinctrl-0 = <&ts_int_default>;
 +		pinctrl-1 = <&ts_rst_suspend>;
-+		pinctrl-names = "default";
++		pinctrl-names = "default", "sleep";
++	};
++};
++
++/* LineageOS 20828: QUP SE5, MP2650 at 0x5c, 400 kHz. */
++&i2c5 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	charger@5c {
++		compatible = "mps,mp2650-charger";
++		reg = <0x5c>;
++		monitored-battery-supply = <&lemonades_gauge>;
 +	};
 +};
 +
 +&i2c16 {
++	clock-frequency = <100000>;
 +	status = "okay";
 +
 +	lemonades_gauge: fuel-gauge@55 {
-+		compatible = "ti,bq27541";
++		compatible = "ti,bq28z610";
 +		reg = <0x55>;
 +		monitored-battery = <&battery>;
 +	};
@@ -291,19 +301,14 @@ index 000000000..bc7b9e0cd
 +	qcom,hphl-jack-type-normally-closed;
 +};
 +
-+&cpu7_opp_table {
-+	opp-3187200000 {
-+		opp-hz = /bits/ 64 <3187200000>;
-+		opp-peak-kBps = <8368000 51609600>;
-+	};
++&qca6390_pmu {
++	vddpmu-supply = <&vreg_s6a_0p95>;
++	vddrfa0p95-supply = <&vreg_s6a_0p95>;
 +};
 +
-+&big_cpu_sleep_0 {
-+	status = "disabled";
-+};
-+
-+&ramoops {
-+	ecc-size = <16>;
++&qca639x {
++	vddpmu-supply = <&vreg_s6a_0p95>;
++	vddrfa1-supply = <&vreg_s6a_0p95>;
 +};
 +
 +&uart6 {
@@ -316,23 +321,9 @@ index 000000000..bc7b9e0cd
 +	local-mac-address = [d0 49 7c 7c d9 00];
 +};
 +
++/* Preserve four-lane capability for the Lemonades dock. */
 +&mdss_dp_out {
 +	data-lanes = <0 1 2 3>;
-+};
-+
-+&usb_1_dwc3 {
-+	dr_mode = "otg";
-+	mode-switch;
-+};
-+
-+&i2c5 {
-+	clock-frequency = <400000>;
-+	status = "okay";
-+
-+	mp2650_charger: charger@5c {
-+		compatible = "mps,mp2650-charger";
-+		reg = <0x5c>;
-+	};
 +};
 +
 +&pm8150b_typec {
