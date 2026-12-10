@@ -73,6 +73,9 @@ let
     FUNCTION_TRACER = yes;
     DYNAMIC_FTRACE = yes;
     DYNAMIC_FTRACE_WITH_DIRECT_CALLS = yes;
+    # Nura 7.3 uses DEBUG_WX rather than the newer CHECK_WX symbol.
+    CHECK_WX = no;
+    DEBUG_WX = yes;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
 
   };
