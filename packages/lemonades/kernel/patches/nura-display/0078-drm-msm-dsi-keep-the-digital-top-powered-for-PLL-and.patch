@@ -1,0 +1,122 @@
+From: Roman Kuraev <naoru.desu@gmail.com>
+Subject: [PATCH] drm/msm/dsi: keep the digital top powered for PLL and PHY
+ users
+
+Power the digital top before early PLL startup and hold a real bias
+reference for the native PHY until disable. Balance the PHY setup error
+path; preserve PLL_SYSTEM_MUXES writes and avoid resetting shared
+reference counts.
+
+Adapted from Nura commit 1a83f0d2d8c807bee8045451d4f3a1f72e63bad8.
+The digital-top changes also cover Dmitry Baryshkov's September 24
+upstream proposal (change-id 20260924-dsi-7nm-pll-digtop-9939220a453a).
+
+Linux 7.4 already has pll_enable_lock and phy->pll_data, but assigns
+the reference count directly on PHY enable and disable. Use the bias
+helpers instead, protect the lane register updates with the same lock,
+and do not clear CMN_CTRL_0 unconditionally after dropping the PHY
+reference. The last bias user will clear both power bits.
+
+The upstream standalone fix has a reported SM8350 HDK boot regression;
+this adapted backport is experimental and scoped to Lemonades.
+
+Original signed-off-by: Roman Kuraev <naoru.desu@gmail.com>
+---
+diff --git a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+--- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
++++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+@@ -413,7 +413,8 @@
+ 	} /* else: == 0 */
+ 
+ 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+-	data &= ~DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
++	data &= ~(DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B |
++		  DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB);
+ 	writel(0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
+ 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
+@@ -433,7 +434,8 @@
+ 	}
+ 
+ 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+-	data |= DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
++	data |= DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B |
++		DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
+ 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 
+ 	writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
+@@ -967,6 +969,8 @@
+ 	}
+ }
+ 
++static void dsi_7nm_phy_disable(struct msm_dsi_phy *phy);
++
+ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
+ 			      struct msm_dsi_phy_clk_request *clk_req)
+ {
+@@ -983,7 +987,6 @@
+ 	u32 glbl_pemph_ctrl_0;
+ 	u32 glbl_str_swi_cal_sel_ctrl, glbl_hstx_str_ctrl_0;
+ 	u32 glbl_rescode_top_ctrl, glbl_rescode_bot_ctrl;
+-	u32 data;
+ 
+ 	DBG("");
+ 
+@@ -1100,13 +1103,8 @@
+ 		glbl_rescode_bot_ctrl = 0x3c;
+ 	}
+ 
+-	spin_lock_irqsave(&pll->pll_enable_lock, flags);
+-	pll->pll_enable_cnt = 1;
+-	/* de-assert digital and pll power down */
+-	data = DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B |
+-	       DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
+-	writel(data, base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+-	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
++	/* Keep the digital block powered while the PHY owns the lanes. */
++	dsi_pll_enable_pll_bias(pll);
+ 
+ 	/* Assert PLL core reset */
+ 	writel(0x00, base + REG_DSI_7nm_PHY_CMN_PLL_CNTRL);
+@@ -1147,7 +1145,9 @@
+ 	writel(0x55, base + REG_DSI_7nm_PHY_CMN_GLBL_LPTX_STR_CTRL);
+ 
+ 	/* Remove power down from all blocks */
++	spin_lock_irqsave(&pll->pll_enable_lock, flags);
+ 	writel(0x7f, base + REG_DSI_7nm_PHY_CMN_CTRL_0);
++	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
+ 
+ 	writel(lane_ctrl0, base + REG_DSI_7nm_PHY_CMN_LANE_CTRL0);
+ 
+@@ -1159,6 +1159,7 @@
+ 	if (ret) {
+ 		DRM_DEV_ERROR(&phy->pdev->dev, "%s: set pll usecase failed, %d\n",
+ 			__func__, ret);
++		dsi_7nm_phy_disable(phy);
+ 		return ret;
+ 	}
+ 
+@@ -1241,18 +1242,17 @@
+ 		udelay(2);
+ 	}
+ 
++	spin_lock_irqsave(&pll->pll_enable_lock, flags);
+ 	data = readl(base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 
+-	/* disable all lanes */
++	/* Disable the lanes, but preserve the power bits for other users. */
+ 	data &= ~0x1F;
+ 	writel(data, base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	writel(0, base + REG_DSI_7nm_PHY_CMN_LANE_CTRL0);
+-
+-	spin_lock_irqsave(&pll->pll_enable_lock, flags);
+-	pll->pll_enable_cnt = 0;
+-	/* Turn off all PHY blocks */
+-	writel(0x00, base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
++
++	/* The final bias reference powers down the PLL and digital top. */
++	dsi_pll_disable_pll_bias(pll);
+ 
+ 	/* make sure phy is turned off */
+ 	wmb();

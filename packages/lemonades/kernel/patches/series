@@ -61,8 +61,12 @@ nura-display/0147-drm-msm-dpu-clean-up-command-mode-encoder-on-disable.patch
 nura-display/0162-drm-msm-dpu-Match-setup_dither-cleanup-to-the-way-it.patch
 nura-display/0163-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
 nura-display/0077-drm-msm-dsi-release-PLL-bias-references-after-a-lock.patch
+nura-display/0078-drm-msm-dsi-keep-the-digital-top-powered-for-PLL-and.patch
 
 # Additional Iris HFI Gen1 improvements from the Nura stack.
 iris-vaapi/0226-media-iris-encode-the-requested-size-not-the-aligned.patch
 iris-vaapi/0227-media-iris-fix-SM8250-VP9-firmware-session-and-buffe.patch
 iris-vaapi/0229-media-iris-support-decoder-display-delay-controls-on.patch
+
+# Upstream Iris failure-path fixes (2026-12-03) and recovery diagnostics.
+iris-vaapi/0031-media-iris-fix-core-init-and-open-error-handling.patch
