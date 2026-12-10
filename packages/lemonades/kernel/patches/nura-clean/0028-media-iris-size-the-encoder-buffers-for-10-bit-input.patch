@@ -1,0 +1,106 @@
+From 2b97d7d719598c24792c9f64c70d43537f8de604 Mon Sep 17 00:00:00 2001
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Date: Sun, 6 Dec 2026 01:09:50 +0200
+Subject: [PATCH 28/48] media: iris: size the encoder buffers for 10-bit input
+
+The encoder line, scratch and VPSS buffer calculations take the bit
+depth into account, but every caller passes 8-bit, so a 10-bit encode
+would get buffers sized for 8-bit content.
+
+Pass the bit depth of the input format instead.
+
+Signed-off-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+---
+ .../platform/qcom/iris/iris_vpu_buffer.c      | 33 +++++++++++--------
+ 1 file changed, 20 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_vpu_buffer.c b/drivers/media/platform/qcom/iris/iris_vpu_buffer.c
+index 675ad729f..28098bb54 100644
+--- a/drivers/media/platform/qcom/iris/iris_vpu_buffer.c
++++ b/drivers/media/platform/qcom/iris/iris_vpu_buffer.c
+@@ -1477,6 +1477,11 @@ u32 hfi_buffer_line_enc_vpu33(u32 frame_width, u32 frame_height, bool is_ten_bit
+ 					 frame_width_coded);
+ }
+ 
++static bool iris_vpu_enc_is_ten_bit(struct iris_inst *inst)
++{
++	return iris_fmt_is_10bit(inst->fmt_src->fmt.pix_mp.pixelformat);
++}
++
+ static u32 iris_vpu_enc_line_size(struct iris_inst *inst)
+ {
+ 	u32 num_vpp_pipes = inst->core->iris_platform_data->num_vpp_pipe;
+@@ -1486,12 +1491,12 @@ static u32 iris_vpu_enc_line_size(struct iris_inst *inst)
+ 
+ 	if (inst->codec == V4L2_PIX_FMT_HEVC) {
+ 		lcu_size = 32;
+-		return hfi_buffer_line_enc(width, height, 0, num_vpp_pipes,
+-					   lcu_size, HFI_CODEC_ENCODE_HEVC);
++		return hfi_buffer_line_enc(width, height, iris_vpu_enc_is_ten_bit(inst),
++					   num_vpp_pipes, lcu_size, HFI_CODEC_ENCODE_HEVC);
+ 	}
+ 
+-	return hfi_buffer_line_enc(width, height, 0, num_vpp_pipes,
+-				   lcu_size, HFI_CODEC_ENCODE_AVC);
++	return hfi_buffer_line_enc(width, height, iris_vpu_enc_is_ten_bit(inst),
++				   num_vpp_pipes, lcu_size, HFI_CODEC_ENCODE_AVC);
+ }
+ 
+ static u32 iris_vpu33_enc_line_size(struct iris_inst *inst)
+@@ -1503,12 +1508,12 @@ static u32 iris_vpu33_enc_line_size(struct iris_inst *inst)
+ 
+ 	if (inst->codec == V4L2_PIX_FMT_HEVC) {
+ 		lcu_size = 32;
+-		return hfi_buffer_line_enc_vpu33(width, height, 0, num_vpp_pipes,
+-						 lcu_size, HFI_CODEC_ENCODE_HEVC);
++		return hfi_buffer_line_enc_vpu33(width, height, iris_vpu_enc_is_ten_bit(inst),
++						 num_vpp_pipes, lcu_size, HFI_CODEC_ENCODE_HEVC);
+ 	}
+ 
+-	return hfi_buffer_line_enc_vpu33(width, height, 0, num_vpp_pipes,
+-					 lcu_size, HFI_CODEC_ENCODE_AVC);
++	return hfi_buffer_line_enc_vpu33(width, height, iris_vpu_enc_is_ten_bit(inst),
++					 num_vpp_pipes, lcu_size, HFI_CODEC_ENCODE_AVC);
+ }
+ 
+ static inline
+@@ -1740,7 +1745,8 @@ static u32 iris_vpu_enc_scratch1_size(struct iris_inst *inst)
+ 	}
+ 
+ 	return hfi_buffer_scratch1_enc(frame_width, frame_height, lcu_size,
+-				       num_ref, false, num_vpp_pipes, is_h265);
++				       num_ref, iris_vpu_enc_is_ten_bit(inst), num_vpp_pipes,
++				       is_h265);
+ }
+ 
+ static inline u32 ubwc_metadata_plane_stride(u32 width,
+@@ -1824,7 +1830,8 @@ static u32 iris_vpu_enc_scratch2_size(struct iris_inst *inst)
+ 	u32 frame_width = iris_vpu_enc_get_bitstream_width(inst);
+ 	u32 num_ref = hfi_buffer_get_recon_count(inst);
+ 
+-	return hfi_buffer_scratch2_enc(frame_width, frame_height, num_ref, false);
++	return hfi_buffer_scratch2_enc(frame_width, frame_height, num_ref,
++				       iris_vpu_enc_is_ten_bit(inst));
+ }
+ 
+ static u32 iris_vpu_enc_vpss_size(struct iris_inst *inst)
+@@ -1834,7 +1841,7 @@ static u32 iris_vpu_enc_vpss_size(struct iris_inst *inst)
+ 	u32 height = f->fmt.pix_mp.height;
+ 	u32 width = f->fmt.pix_mp.width;
+ 
+-	return hfi_buffer_vpss_enc(width, height, ds_enable, 0, 0);
++	return hfi_buffer_vpss_enc(width, height, ds_enable, 0, iris_vpu_enc_is_ten_bit(inst));
+ }
+ 
+ static inline u32 size_dpb_opb(u32 height, u32 lcu_size)
+@@ -2131,8 +2138,8 @@ static u32 iris_vpu4x_enc_line_size(struct iris_inst *inst)
+ 	u32 height = f->fmt.pix_mp.height;
+ 	u32 width = f->fmt.pix_mp.width;
+ 
+-	return hfi_vpu4x_buffer_line_enc(width, height, 0, num_vpp_pipes,
+-					 lcu_size, inst->codec);
++	return hfi_vpu4x_buffer_line_enc(width, height, iris_vpu_enc_is_ten_bit(inst),
++					 num_vpp_pipes, lcu_size, inst->codec);
+ }
+ 
+ static int output_min_count(struct iris_inst *inst)

@@ -1,6 +1,22 @@
-# Upstream base repository and revision for the local lemonades-linux patch series
-
+# Pinned official Nura release and freshly retrieved patch sources.
 linux:
-  repository: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
-  revision:   292ac9b693fa0ccb541abb54c60a8507507ce364   # v7.4-rc6
-  tag:        v7.4-rc6
+  repository: https://gitlab.nura.eco/soc/qualcomm-sm8250/linux.git
+  revision: b483ab5235518cada49a23867023f47ded7aae94
+  tag: sm8250-7.3.0
+
+# Original mail threads, applied in numbered order; adjusted for Nura 7.3.
+dp-v3: https://lore.kernel.org/all/20261202234640.9379-3-gianfranco.mariotti94@gmail.com/
+iris-codecs-v2: https://lore.kernel.org/linux-media/20261204-iris-vp8-v2-0-462f9b48d246@oss.qualcomm.com/
+iris-gen1-10bit-v1: https://lore.kernel.org/all/20261206-b4-iris-gen1-10bit-v1-1-a01a8b901ce1@oss.qualcomm.com/
+
+nura-oneplus-display-usbc:
+  repository: https://github.com/darknagel/oneplus-instantnoodlep-nura-unofficial
+  revision: 246dbe0967e26b9255f3faaa9505f49b4cf98d69
+  directory: kernel-patches
+  patches: 0088-0094, 0097-0098, 0077-0078, 0161, 0146-0147, 0162-0163, 0226
+  already-present: 0148
+  not-carried: 0227, 0229 (require additional backport review)
+
+# Local exceptions: board description (adapted from Nura kebab) and
+# existing Lemonades-only MAC/firmware wiring and charge-limit driver.
+# Do not carry the 7.4 experimental CPU/RCU/RPMh/GMU patch stack.

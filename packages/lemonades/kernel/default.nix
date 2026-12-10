@@ -1,7 +1,7 @@
 {
   buildLinux,
   buildPackages,
-  fetchurl,
+  fetchzip,
   lib,
   stdenv,
   features ? { },
@@ -10,7 +10,7 @@
   ...
 }@args:
 let
-  inherit (import ../../kernel/source.nix { inherit fetchurl; }) version src modDirVersion;
+  inherit (import ./source.nix { inherit fetchzip; }) version src modDirVersion;
 
   series = lib.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
     lib.splitString "\n" (builtins.readFile ./patches/series)
@@ -102,6 +102,10 @@ let
 
     # SM8250 SoC core: clocks, pinctrl, RPMh, SPMI, interconnects
     ARCH_QCOM = yes;
+    QCOM_SOC = yes;
+    THERMAL_OF = yes;
+    ETHERNET = yes;
+    NET_VENDOR_QUALCOMM = yes;
     ARM64_VA_BITS_48 = yes;
     SM_GCC_8250 = yes;
     SM_DISPCC_8250 = yes;
@@ -209,6 +213,7 @@ let
     BATTERY_BQ27XXX = yes;
     BATTERY_BQ27XXX_I2C = yes;
     CHARGER_MPS_MP2650 = yes;
+    CHARGER_QCOM_SMB2 = no;
 
     # Serial / UART
     SERIAL_QCOM_GENI_CONSOLE = yes;
@@ -221,7 +226,6 @@ let
     QCOM_Q6V5_PAS = yes;
     QRTR_MHI = yes;
     MHI_BUS = yes;
-    MHI_SAHARA = yes;
     ATH11K = yes;
     ATH11K_PCI = yes;
     BT_BREDR = yes;
@@ -355,9 +359,9 @@ let
     # Droidloom Android cell runtime: private binderfs, PSI (lmkd), built-in veth
     # cell networking and DMA-BUF heaps are boot-time requirements; they must be
     # built in because this kernel ships without a /lib/modules tree.
-    # Linux 7.4 replaces C Binder with Rust Binder, which includes binderfs.
-    RUST = yes;
-    ANDROID_BINDER_IPC_RUST = yes;
+    # Nura 7.3 uses the C Binder driver and separate binderfs.
+    ANDROID_BINDER_IPC = yes;
+    ANDROID_BINDERFS = yes;
     PSI = yes;
     VETH = yes;
     DMABUF_HEAPS = yes;

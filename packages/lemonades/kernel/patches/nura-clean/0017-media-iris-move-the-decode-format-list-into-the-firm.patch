@@ -1,0 +1,276 @@
+From 868eef4f7b689496c9445f49d9ae336181ae76b8 Mon Sep 17 00:00:00 2001
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Date: Fri, 4 Dec 2026 20:24:47 +0200
+Subject: [PATCH 17/48] media: iris: move the decode format list into the
+ firmware data
+
+The set of supported coded formats depends on the firmware generation:
+a single SoC can boot either Gen1 or Gen2 firmware, and some codecs are
+only supported by one generation. The decode format list was however
+kept per-SoC in iris_platform_data::inst_iris_fmts, which is too coarse
+to express this - a per-SoC list cannot describe the two different format
+sets the same SoC exposes depending on which firmware it booted.
+
+Move the decode format list into struct iris_firmware_data, which is
+already selected per firmware generation, and drop the per-SoC
+inst_iris_fmts field. Each firmware data instance now carries the exact
+set of decode formats its generation supports, so the formats advertised
+to userspace always match the running firmware.
+
+No functional change: every SoC advertises the same decode formats as
+before.
+
+Signed-off-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+---
+ .../media/platform/qcom/iris/iris_hfi_gen1.c  |  9 ++++++++
+ .../media/platform/qcom/iris/iris_hfi_gen2.c  | 22 +++++++++++++++++++
+ .../platform/qcom/iris/iris_platform_common.h | 12 ++++++++--
+ .../platform/qcom/iris/iris_platform_vpu2.c   | 12 ----------
+ .../platform/qcom/iris/iris_platform_vpu3x.c  | 17 --------------
+ drivers/media/platform/qcom/iris/iris_vdec.c  |  8 +++----
+ 6 files changed, 45 insertions(+), 35 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+index a2512d32c..783addd12 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+@@ -421,6 +421,12 @@ static const u32 sm8250_enc_ip_int_buf_tbl[] = {
+ 	BUF_SCRATCH_2,
+ };
+ 
++static const u32 iris_hfi_gen1_dec_fmts[] = {
++	V4L2_PIX_FMT_H264,
++	V4L2_PIX_FMT_HEVC,
++	V4L2_PIX_FMT_VP9,
++};
++
+ const struct iris_firmware_data iris_hfi_gen1_data = {
+ 	.init_hfi_ops = &iris_hfi_gen1_sys_ops_init,
+ 
+@@ -429,6 +435,9 @@ const struct iris_firmware_data iris_hfi_gen1_data = {
+ 	.inst_fw_caps_enc = inst_fw_cap_sm8250_enc,
+ 	.inst_fw_caps_enc_size = ARRAY_SIZE(inst_fw_cap_sm8250_enc),
+ 
++	.dec_fmts = iris_hfi_gen1_dec_fmts,
++	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen1_dec_fmts),
++
+ 	.dec_input_config_params_default =
+ 		sm8250_vdec_input_config_param_default,
+ 	.dec_input_config_params_default_size =
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
+index ff39d47db..8da9a0f69 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
+@@ -2080,6 +2080,19 @@ static const u32 sm8550_enc_op_int_buf_tbl[] = {
+ 	BUF_SCRATCH_2,
+ };
+ 
++static const u32 iris_hfi_gen2_dec_fmts[] = {
++	V4L2_PIX_FMT_H264,
++	V4L2_PIX_FMT_HEVC,
++	V4L2_PIX_FMT_VP9,
++	V4L2_PIX_FMT_AV1,
++};
++
++static const u32 iris_hfi_gen2_vpu2_dec_fmts[] = {
++	V4L2_PIX_FMT_H264,
++	V4L2_PIX_FMT_HEVC,
++	V4L2_PIX_FMT_VP9,
++};
++
+ const struct iris_firmware_data iris_hfi_gen2_data = {
+ 	.init_hfi_ops = iris_hfi_gen2_sys_ops_init,
+ 
+@@ -2090,6 +2103,9 @@ const struct iris_firmware_data iris_hfi_gen2_data = {
+ 	.inst_fw_caps_enc = inst_fw_cap_sm8550_enc,
+ 	.inst_fw_caps_enc_size = ARRAY_SIZE(inst_fw_cap_sm8550_enc),
+ 
++	.dec_fmts = iris_hfi_gen2_dec_fmts,
++	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_dec_fmts),
++
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+ 	.dec_input_config_params_default_size =
+@@ -2156,6 +2172,9 @@ const struct iris_firmware_data iris_hfi_milos_data = {
+ 	.inst_fw_caps_enc = inst_fw_cap_milos_enc,
+ 	.inst_fw_caps_enc_size = ARRAY_SIZE(inst_fw_cap_milos_enc),
+ 
++	.dec_fmts = iris_hfi_gen2_vpu2_dec_fmts,
++	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_vpu2_dec_fmts),
++
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+ 	.dec_input_config_params_default_size =
+@@ -2220,6 +2239,9 @@ const struct iris_firmware_data iris_hfi_gen2_vpu2_data = {
+ 	.inst_fw_caps_enc = inst_fw_cap_sm8550_enc,
+ 	.inst_fw_caps_enc_size = ARRAY_SIZE(inst_fw_cap_sm8550_enc),
+ 
++	.dec_fmts = iris_hfi_gen2_vpu2_dec_fmts,
++	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_vpu2_dec_fmts),
++
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+ 	.dec_input_config_params_default_size =
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_common.h b/drivers/media/platform/qcom/iris/iris_platform_common.h
+index 0a0873665..23bbe2eb2 100644
+--- a/drivers/media/platform/qcom/iris/iris_platform_common.h
++++ b/drivers/media/platform/qcom/iris/iris_platform_common.h
+@@ -250,6 +250,16 @@ struct iris_firmware_data {
+ 	const struct platform_inst_fw_cap *inst_fw_caps_enc;
+ 	u32 inst_fw_caps_enc_size;
+ 
++	/*
++	 * List of coded formats supported by this firmware generation, used to
++	 * advertise decode (bitstream) formats to userspace. This lives in the
++	 * firmware data because a single SoC can boot either firmware
++	 * generation, and some codecs (e.g. VP8, MPEG2, AV1) are only supported
++	 * by one generation.
++	 */
++	const u32 *dec_fmts;
++	unsigned int dec_fmts_size;
++
+ 	const u32 *dec_input_config_params_default;
+ 	unsigned int dec_input_config_params_default_size;
+ 	const u32 *dec_input_config_params_hevc;
+@@ -312,8 +322,6 @@ struct iris_platform_data {
+ 	const char * const *controller_rst_tbl;
+ 	unsigned int controller_rst_tbl_size;
+ 	u64 dma_mask;
+-	const u32 *inst_iris_fmts;
+-	u32 inst_iris_fmts_size;
+ 	struct platform_inst_caps *inst_caps;
+ 	const struct tz_cp_config *tz_cp_config_data;
+ 	u32 tz_cp_config_data_size;
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_vpu2.c b/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
+index 9c6ea7798..9b4c96d76 100644
+--- a/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
++++ b/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
+@@ -41,12 +41,6 @@ static const struct iris_firmware_desc iris_vpu20_p4_gen1_desc = {
+ 	.fwname = "qcom/vpu/vpu20_p4.mbn",
+ };
+ 
+-static const u32 iris_fmts_vpu2_dec[] = {
+-	[IRIS_FMT_H264] = V4L2_PIX_FMT_H264,
+-	[IRIS_FMT_HEVC] = V4L2_PIX_FMT_HEVC,
+-	[IRIS_FMT_VP9] = V4L2_PIX_FMT_VP9,
+-};
+-
+ static struct platform_inst_caps platform_inst_cap_vpu2 = {
+ 	.min_frame_width = 128,
+ 	.max_frame_width = 8192,
+@@ -94,8 +88,6 @@ const struct iris_platform_data milos_data = {
+ 	.clk_rst_tbl = iris_clk_reset_table_vpu2,
+ 	.clk_rst_tbl_size = ARRAY_SIZE(iris_clk_reset_table_vpu2),
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu2_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu2_dec),
+ 	.inst_caps = &platform_inst_cap_milos,
+ 	.tz_cp_config_data = tz_cp_config_vpu2,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu2),
+@@ -122,8 +114,6 @@ const struct iris_platform_data sc7280_data = {
+ 	.opp_clk_tbl = sc7280_opp_clk_table,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu2_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu2_dec),
+ 	.inst_caps = &platform_inst_cap_vpu2,
+ 	.tz_cp_config_data = tz_cp_config_vpu2,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu2),
+@@ -153,8 +143,6 @@ const struct iris_platform_data sm8250_data = {
+ 	.opp_clk_tbl = sm8250_opp_clk_table,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu2_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu2_dec),
+ 	.inst_caps = &platform_inst_cap_vpu2,
+ 	.tz_cp_config_data = tz_cp_config_vpu2,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu2),
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_vpu3x.c b/drivers/media/platform/qcom/iris/iris_platform_vpu3x.c
+index 74626b35d..d3a25b681 100644
+--- a/drivers/media/platform/qcom/iris/iris_platform_vpu3x.c
++++ b/drivers/media/platform/qcom/iris/iris_platform_vpu3x.c
+@@ -48,13 +48,6 @@ static const struct iris_firmware_desc iris_vpu35_p4_gen2_desc = {
+ 	.fwname = "qcom/vpu/vpu35_p4.mbn",
+ };
+ 
+-static const u32 iris_fmts_vpu3x_dec[] = {
+-	[IRIS_FMT_H264] = V4L2_PIX_FMT_H264,
+-	[IRIS_FMT_HEVC] = V4L2_PIX_FMT_HEVC,
+-	[IRIS_FMT_VP9] = V4L2_PIX_FMT_VP9,
+-	[IRIS_FMT_AV1] = V4L2_PIX_FMT_AV1,
+-};
+-
+ static const struct icc_info iris_icc_info_vpu3x[] = {
+ 	{ "cpu-cfg",    1000, 1000     },
+ 	{ "video-mem",  1000, 15000000 },
+@@ -107,8 +100,6 @@ const struct iris_platform_data qcs8300_data = {
+ 	.opp_clk_tbl = iris_opp_clk_table_vpu3x,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu3x_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu3x_dec),
+ 	.inst_caps = &platform_inst_cap_qcs8300,
+ 	.tz_cp_config_data = tz_cp_config_vpu3,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu3),
+@@ -136,8 +127,6 @@ const struct iris_platform_data sm8550_data = {
+ 	.opp_clk_tbl = iris_opp_clk_table_vpu3x,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu3x_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu3x_dec),
+ 	.inst_caps = &platform_inst_cap_sm8550,
+ 	.tz_cp_config_data = tz_cp_config_vpu3,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu3),
+@@ -173,8 +162,6 @@ const struct iris_platform_data sm8650_data = {
+ 	.opp_clk_tbl = iris_opp_clk_table_vpu3x,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu3x_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu3x_dec),
+ 	.inst_caps = &platform_inst_cap_sm8550,
+ 	.tz_cp_config_data = tz_cp_config_vpu3,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu3),
+@@ -202,8 +189,6 @@ const struct iris_platform_data sm8750_data = {
+ 	.opp_clk_tbl = iris_opp_clk_table_vpu3x,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu3x_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu3x_dec),
+ 	.inst_caps = &platform_inst_cap_sm8550,
+ 	.tz_cp_config_data = tz_cp_config_vpu3,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu3),
+@@ -237,8 +222,6 @@ const struct iris_platform_data x1p42100_data = {
+ 	.opp_clk_tbl = x1p42100_opp_clk_table,
+ 	/* Upper bound of DMA address range */
+ 	.dma_mask = 0xe0000000 - 1,
+-	.inst_iris_fmts = iris_fmts_vpu3x_dec,
+-	.inst_iris_fmts_size = ARRAY_SIZE(iris_fmts_vpu3x_dec),
+ 	.inst_caps = &platform_inst_cap_sm8550,
+ 	.tz_cp_config_data = tz_cp_config_vpu3,
+ 	.tz_cp_config_data_size = ARRAY_SIZE(tz_cp_config_vpu3),
+diff --git a/drivers/media/platform/qcom/iris/iris_vdec.c b/drivers/media/platform/qcom/iris/iris_vdec.c
+index 9e228b704..423138b36 100644
+--- a/drivers/media/platform/qcom/iris/iris_vdec.c
++++ b/drivers/media/platform/qcom/iris/iris_vdec.c
+@@ -76,8 +76,8 @@ static bool check_format(struct iris_inst *inst, u32 pixfmt, u32 type)
+ 
+ 	switch (type) {
+ 	case V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE:
+-		fmt = inst->core->iris_platform_data->inst_iris_fmts;
+-		size = inst->core->iris_platform_data->inst_iris_fmts_size;
++		fmt = inst->core->iris_firmware_data->dec_fmts;
++		size = inst->core->iris_firmware_data->dec_fmts_size;
+ 		break;
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
+ 		fmt = iris_vdec_formats_cap;
+@@ -115,8 +115,8 @@ static u32 find_format_by_index(struct iris_inst *inst, u32 index, u32 type)
+ 
+ 	switch (type) {
+ 	case V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE:
+-		fmt = inst->core->iris_platform_data->inst_iris_fmts;
+-		size = inst->core->iris_platform_data->inst_iris_fmts_size;
++		fmt = inst->core->iris_firmware_data->dec_fmts;
++		size = inst->core->iris_firmware_data->dec_fmts_size;
+ 		break;
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
+ 		fmt = iris_vdec_formats_cap;

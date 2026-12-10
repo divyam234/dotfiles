@@ -1,0 +1,160 @@
+From e1eeb45408d5a8d550e71c2902fcc642d6956837 Mon Sep 17 00:00:00 2001
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Date: Fri, 4 Dec 2026 20:24:52 +0200
+Subject: [PATCH 22/48] media: iris: move the encode format list into the
+ firmware data
+
+Like the decode format list, the set of supported encode formats depends
+on the firmware generation, but it was kept in the encoder's built-in
+iris_venc_formats_cap[] array. A single static array cannot describe the
+different format sets the same SoC exposes depending on which firmware it
+booted.
+
+Move the encode format list into struct iris_firmware_data next to the
+decode list, and drop the static iris_venc_formats_cap[] array. Each
+firmware data instance now carries the exact set of encode formats its
+generation supports, so the formats advertised to userspace always match
+the running firmware.
+
+No functional change: every SoC advertises the same encode formats as
+before.
+
+Signed-off-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+---
+ drivers/media/platform/qcom/iris/iris_hfi_gen1.c    |  6 ++++++
+ drivers/media/platform/qcom/iris/iris_hfi_gen2.c    | 11 +++++++++++
+ .../media/platform/qcom/iris/iris_platform_common.h | 12 +++++++-----
+ drivers/media/platform/qcom/iris/iris_venc.c        | 13 ++++---------
+ 4 files changed, 28 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+index 25f7f11b7..558c17436 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1.c
+@@ -461,6 +461,10 @@ static const u32 iris_hfi_gen1_dec_fmts[] = {
+ 	V4L2_PIX_FMT_MPEG2,
+ };
+ 
++static const u32 iris_hfi_gen1_enc_fmts[] = {
++	V4L2_PIX_FMT_H264,
++	V4L2_PIX_FMT_HEVC,
++};
+ const struct iris_firmware_data iris_hfi_gen1_data = {
+ 	.init_hfi_ops = &iris_hfi_gen1_sys_ops_init,
+ 
+@@ -471,6 +475,8 @@ const struct iris_firmware_data iris_hfi_gen1_data = {
+ 
+ 	.dec_fmts = iris_hfi_gen1_dec_fmts,
+ 	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen1_dec_fmts),
++	.enc_fmts = iris_hfi_gen1_enc_fmts,
++	.enc_fmts_size = ARRAY_SIZE(iris_hfi_gen1_enc_fmts),
+ 
+ 	.dec_input_config_params_default =
+ 		sm8250_vdec_input_config_param_default,
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
+index 8da9a0f69..2d7f73efb 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen2.c
+@@ -2093,6 +2093,11 @@ static const u32 iris_hfi_gen2_vpu2_dec_fmts[] = {
+ 	V4L2_PIX_FMT_VP9,
+ };
+ 
++static const u32 iris_hfi_gen2_enc_fmts[] = {
++	V4L2_PIX_FMT_H264,
++	V4L2_PIX_FMT_HEVC,
++};
++
+ const struct iris_firmware_data iris_hfi_gen2_data = {
+ 	.init_hfi_ops = iris_hfi_gen2_sys_ops_init,
+ 
+@@ -2105,6 +2110,8 @@ const struct iris_firmware_data iris_hfi_gen2_data = {
+ 
+ 	.dec_fmts = iris_hfi_gen2_dec_fmts,
+ 	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_dec_fmts),
++	.enc_fmts = iris_hfi_gen2_enc_fmts,
++	.enc_fmts_size = ARRAY_SIZE(iris_hfi_gen2_enc_fmts),
+ 
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+@@ -2174,6 +2181,8 @@ const struct iris_firmware_data iris_hfi_milos_data = {
+ 
+ 	.dec_fmts = iris_hfi_gen2_vpu2_dec_fmts,
+ 	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_vpu2_dec_fmts),
++	.enc_fmts = iris_hfi_gen2_enc_fmts,
++	.enc_fmts_size = ARRAY_SIZE(iris_hfi_gen2_enc_fmts),
+ 
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+@@ -2241,6 +2250,8 @@ const struct iris_firmware_data iris_hfi_gen2_vpu2_data = {
+ 
+ 	.dec_fmts = iris_hfi_gen2_vpu2_dec_fmts,
+ 	.dec_fmts_size = ARRAY_SIZE(iris_hfi_gen2_vpu2_dec_fmts),
++	.enc_fmts = iris_hfi_gen2_enc_fmts,
++	.enc_fmts_size = ARRAY_SIZE(iris_hfi_gen2_enc_fmts),
+ 
+ 	.dec_input_config_params_default =
+ 		sm8550_vdec_input_config_params_default,
+diff --git a/drivers/media/platform/qcom/iris/iris_platform_common.h b/drivers/media/platform/qcom/iris/iris_platform_common.h
+index d62e5fa49..fe7bb3c4e 100644
+--- a/drivers/media/platform/qcom/iris/iris_platform_common.h
++++ b/drivers/media/platform/qcom/iris/iris_platform_common.h
+@@ -255,14 +255,16 @@ struct iris_firmware_data {
+ 	u32 inst_fw_caps_enc_size;
+ 
+ 	/*
+-	 * List of coded formats supported by this firmware generation, used to
+-	 * advertise decode (bitstream) formats to userspace. This lives in the
+-	 * firmware data because a single SoC can boot either firmware
+-	 * generation, and some codecs (e.g. VP8, MPEG2, AV1) are only supported
+-	 * by one generation.
++	 * Lists of coded formats supported by this firmware generation, used
++	 * to advertise decode (bitstream) and encode (capture) formats to
++	 * userspace. These live in the firmware data because a single SoC can
++	 * boot either firmware generation, and some codecs (e.g. VP8, MPEG2,
++	 * AV1) are only supported by one generation.
+ 	 */
+ 	const u32 *dec_fmts;
+ 	unsigned int dec_fmts_size;
++	const u32 *enc_fmts;
++	unsigned int enc_fmts_size;
+ 
+ 	const u32 *dec_input_config_params_default;
+ 	unsigned int dec_input_config_params_default_size;
+diff --git a/drivers/media/platform/qcom/iris/iris_venc.c b/drivers/media/platform/qcom/iris/iris_venc.c
+index a945992f6..356bbf356 100644
+--- a/drivers/media/platform/qcom/iris/iris_venc.c
++++ b/drivers/media/platform/qcom/iris/iris_venc.c
+@@ -79,11 +79,6 @@ int iris_venc_inst_init(struct iris_inst *inst)
+ 	return iris_ctrls_init(inst);
+ }
+ 
+-static const u32 iris_venc_formats_cap[] = {
+-	[IRIS_FMT_H264] = V4L2_PIX_FMT_H264,
+-	[IRIS_FMT_HEVC] = V4L2_PIX_FMT_HEVC,
+-};
+-
+ static const u32 iris_venc_formats_out[] = {
+ 	[IRIS_FMT_NV12] = V4L2_PIX_FMT_NV12,
+ 	[IRIS_FMT_QC08C] = V4L2_PIX_FMT_QC08C,
+@@ -100,8 +95,8 @@ static bool check_format(struct iris_inst *inst, u32 pixfmt, u32 type)
+ 		size = ARRAY_SIZE(iris_venc_formats_out);
+ 		break;
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
+-		fmt = iris_venc_formats_cap;
+-		size = ARRAY_SIZE(iris_venc_formats_cap);
++		fmt = inst->core->iris_firmware_data->enc_fmts;
++		size = inst->core->iris_firmware_data->enc_fmts_size;
+ 		break;
+ 	default:
+ 		return false;
+@@ -126,8 +121,8 @@ static u32 find_format_by_index(struct iris_inst *inst, u32 index, u32 type)
+ 		size = ARRAY_SIZE(iris_venc_formats_out);
+ 		break;
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
+-		fmt = iris_venc_formats_cap;
+-		size = ARRAY_SIZE(iris_venc_formats_cap);
++		fmt = inst->core->iris_firmware_data->enc_fmts;
++		size = inst->core->iris_firmware_data->enc_fmts_size;
+ 		break;
+ 	default:
+ 		return 0;

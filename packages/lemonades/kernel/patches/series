@@ -1,170 +1,49 @@
-lemonades/0001-arm64-dts-qcom-add-oneplus-lemonades.patch
-lemonades/0002-drm-panel-add-samsung-amb655x.patch
-lemonades/0003-input-touchscreen-add-synaptics-s3908.patch
-lemonades/0004-drm-msm-dsi-skip-link-clk-when-active.patch
-lemonades/0005-drm-msm-optional-gpu-regulators.patch
-lemonades/0006-soundwire-qcom-dt-port-override.patch
-lemonades/0007-ASoC-qdsp6-handle-lpass-responses.patch
-lemonades/0008-ASoC-lpass-macros-fix-regcache-defaults.patch
-lemonades/0009-usb-typec-qcom-demote-tx-sig-log.patch
-lemonades/0010-ASoC-codecs-add-tfa987x-amplifier-driver.patch
-lemonades/0011-arm64-dts-qcom-sm8250-add-q6usbdai-and-fastrpc-cma.patch
-lemonades/0012-misc-fastrpc-revert-client-id-regressions.patch
-lemonades/0013-drm-msm-dpu-prefer-upper-lms-for-non-dsc.patch
-lemonades/0014-drm-display-hdmi-audio-configure-from-hw_params.patch
-lemonades/0015-power-supply-add-mps-mp2650-charge-limit-driver.patch
-lemonades/0016-bus-mhi-add-sdx55-sahara-and-efs-pipes.patch
-lemonades/0017-bus-mhi-pci_generic-add-sdx55m-modem-profile.patch
-lemonades/0018-pci-dwc-map-sm8250-pcie2-msi-in-iommu.patch
-lemonades/0019-phy-qcom-qmp-combo-hold-runtime-pm-reference.patch
-
-# qcom-va-driver v1.2.0 (38b59e5ed90dc64520ac550f05f6230e48d9f441)
-iris-vaapi/0001-media-iris-support-decode-order-output-on-HFI-gen2.patch
-iris-vaapi/0002-media-iris-allow-larger-capture-buffer-pools-on-HFI-.patch
-iris-vaapi/0003-media-iris-Add-deblocking-filter-controls-for-HFI-ge.patch
-iris-vaapi/0004-media-iris-Preserve-timestamps-on-error-buffers.patch
-iris-vaapi/0005-media-iris-Recycle-decoder-buffers-for-non-display-p.patch
-
-lemonades/0024-remoteproc-qcom-lemonades-defer-dsp-autoboot.patch
-# Nura USB-C role switching and audio; DP controller fixes superseded below.
-lemonades/0020-usbc-dp-role-switch.patch
-lemonades/0021-hdmi-audio.patch
-
-# Follow-up fixes from the 7.4 driver review.
-lemonades/0025-phy-qcom-qmp-handle-reconfiguration-errors.patch
-lemonades/0026-typec-complete-mux-before-hpd.patch
-lemonades/0027-typec-displayport-defer-probe-until-host.patch
-lemonades/0028-clk-qcom-dispcc-sm8250-avoid-spurious-pll1-retuning.patch
-lemonades/0029-drm-msm-dpu-bind-primary-planes-to-crtcs.patch
-
-# Upstream MSM DP hotplug and link training v3 (2026-12-02).
-dp-v3/0001-configure-voltage-swing-and-pre-emphasis-for-all-active-lanes.patch
-dp-v3/0002-reset-cached-link-info-before-reading-dpcd-capabilities.patch
-dp-v3/0003-keep-training-pattern-active-until-stream-video-is-ready.patch
-dp-v3/0004-reinit-video-comp-and-guard-stream-state-on-link-maintenance.patch
-dp-v3/0005-avoid-synchronous-runtime-pm-put-from-hpd-irq-thread.patch
-dp-v3/0006-track-dp-sink-count-capability-and-sync-prev-sink-count.patch
-dp-v3/0007-fix-hpd-plugged-aux-gate-and-runtime-pm-tracking.patch
-dp-v3/0008-keep-phy-initialized-while-plugged-across-link-unprepare.patch
-dp-v3/0009-re-read-edid-on-demand-in-get-modes-when-blob-is-missing.patch
-dp-v3/0010-guard-internal-hpd-state-checks-when-external-hpd-is-used.patch
-dp-v3/0011-dispatch-native-irq-hpd-directly-to-msm-dp-irq-hpd-handle.patch
-
-# Local DDC/CI AUX transaction fix, on top of the DP v3 series.
-lemonades/0030-drm-msm-dp-fix-ddc-ci-aux-transactions.patch
-lemonades/0031-drm-msm-dp-ddc-ci-diagnostic-flags.patch
-
-# OnePlus 8 Pro Nura display fixes (246dbe0967e26b9255f3faaa9505f49b4cf98d69).
-# DPU resource-clean v2 in original upstream dependency order.
-nura-display/0161-drm-msm-dpu-reset-unassigned-resource-slots-to-NULL-.patch
-nura-display/0146-drm-msm-dpu-cache-layer-mixers-for-encoder-cleanup.patch
-nura-display/0147-drm-msm-dpu-clean-up-command-mode-encoder-on-disable.patch
-nura-display/0162-drm-msm-dpu-Match-setup_dither-cleanup-to-the-way-it.patch
-nura-display/0163-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
-nura-display/0077-drm-msm-dsi-release-PLL-bias-references-after-a-lock.patch
-nura-display/0078-drm-msm-dsi-keep-the-digital-top-powered-for-PLL-and.patch
-
-# Additional Iris HFI Gen1 improvements from the Nura stack.
-iris-vaapi/0226-media-iris-encode-the-requested-size-not-the-aligned.patch
-iris-vaapi/0227-media-iris-fix-SM8250-VP9-firmware-session-and-buffe.patch
-iris-vaapi/0229-media-iris-support-decoder-display-delay-controls-on.patch
-
-# Upstream Iris failure-path fixes (2026-12-03) and recovery diagnostics.
-iris-vaapi/0031-media-iris-fix-core-init-and-open-error-handling.patch
-
-# Upstream HFI Gen1 codec support v2 (2026-12-04), in dependency order.
-iris-vaapi/gen1-codecs-01-fix-capture-buffer-minimum.patch
-iris-vaapi/gen1-codecs-02-translate-profile-level.patch
-iris-vaapi/gen1-codecs-03-default-encoder-level.patch
-iris-vaapi/gen1-codecs-04-size-field-coded-qc08c-buffers.patch
-iris-vaapi/gen1-codecs-05-split-gen2-vpu2-firmware-data.patch
-iris-vaapi/gen1-codecs-06-firmware-decode-formats.patch
-iris-vaapi/gen1-codecs-07-read-only-controls.patch
-iris-vaapi/gen1-codecs-08-vp8-decode.patch
-iris-vaapi/gen1-codecs-09-mpeg1-mpeg2-decode.patch
-iris-vaapi/gen1-codecs-10-interlaced-mpeg2.patch
-iris-vaapi/gen1-codecs-11-firmware-encode-formats.patch
-iris-vaapi/gen1-codecs-12-encoder-output-offset.patch
-iris-vaapi/gen1-codecs-13-vp8-encode.patch
-
-# Upstream HFI Gen1 10-bit support v1 (2026-12-06), backported.
-iris-vaapi/gen1-10bit-01-visible-encoder-frame-size.patch
-iris-vaapi/0032-media-iris-decode-10-bit-streams-on-hfi-gen1.patch
-iris-vaapi/gen1-10bit-03-nv21-encoder-input.patch
-iris-vaapi/gen1-10bit-04-encoder-buffer-sizing.patch
-iris-vaapi/gen1-10bit-05-p010-qc10c-encode.patch
-
-# Limit large IOVA alignment only for SM8250 Iris DMA allocations.
-iris-vaapi/0034-iommu-iova-opt-in-max-alignment.patch
-
-# Use VP8-specific Gen1 firmware quantization limits.
-iris-vaapi/0035-media-iris-gen1-vp8-qp-range.patch
-
-# Inspect firmware EPSS rows before porting downstream thermal index selection.
-lemonades/0036-cpufreq-qcom-log-epss-lut.patch
-
-# LineageOS Kona thermal-index selection, adapted to mainline.
-lemonades/0037-cpufreq-qcom-kona-thermal-indices.patch
-
-# Keep modern PSCI idle registration when gold rail collapse is disabled.
-lemonades/0038-cpuidle-psci-lemonades-wfi-only.patch
-
-# Honor automatic Lucid PLL update mode as in downstream Kona.
-lemonades/0039-clk-qcom-lucid-automatic-update.patch
-
-# Propagate GMU power, clock, firmware and OPP failures.
-lemonades/0040-drm-msm-gmu-propagate-errors.patch
-
-# Propagate UFS PHY power and Hibern8 failures.
-lemonades/0041-ufs-qcom-propagate-phy-hibern8-errors.patch
-
-# Validate BCM initialization and propagate interconnect vote failures.
-lemonades/0042-interconnect-qcom-propagate-bcm-errors.patch
-
-# Keep RPMh requests alive across delayed hardware completion.
-lemonades/0043-soc-qcom-rpmh-request-lifetime.patch
-
-# Serialize LMh interrupt and polling lifecycle during CPU hotplug.
-lemonades/0044-cpufreq-qcom-lmh-irq-lifecycle.patch
-
-# Preserve video encoder vblank IRQs and validate frame completion.
-lemonades/0045-drm-msm-dpu-video-vblank-recovery.patch
-
-# Log PM8150 latched reset reasons without altering the hardware.
-lemonades/0046-power-reset-qcom-pon-log-reset-reasons.patch
-
-# Harden Iris response accounting and teardown errors.
-iris-vaapi/0047-media-iris-response-and-teardown-errors.patch
-
-# Drain Iris callbacks and retain HFI memory on failed shutdown.
-iris-vaapi/0048-media-iris-teardown-callbacks.patch
-
-# Serialize Iris lifecycle and validate firmware queue bounds.
-iris-vaapi/0049-media-iris-lifecycle-ring-validation.patch
-
-# Propagate GPU, PAS and PCIe errors and serialize FastRPC responses.
-lemonades/0050-qcom-driver-error-paths.patch
-
-# Prevent Iris IRQ lock inversion and propagate firmware response errors.
-iris-vaapi/0051-media-iris-irq-shutdown-response-errors.patch
-
-# Do not access LPASS registers after rejected DSP clock votes.
-lemonades/0052-pinctrl-sm8250-lpass-propagate-clock-errors.patch
-
-# Serialize FastRPC transport removal and retain outstanding context ownership.
-lemonades/0053-misc-fastrpc-serialize-transport-teardown.patch
-
-# Confirm firmware DMA ownership before releasing session buffers.
-iris-vaapi/0054-media-iris-confirm-quiescence-before-buffer-release.patch
-
-# Order EPSS bandwidth votes and keep interconnect state per policy.
-lemonades/0055-cpufreq-qcom-order-epss-bandwidth-votes.patch
-
-# Serialize LPASS firmware vote handle ownership and validate response lengths.
-lemonades/0056-asoc-q6afe-serialize-lpass-vote-handle.patch
-
-# Order display frame bookkeeping and A650 OPP votes.
-lemonades/0057-drm-msm-order-frame-and-gmu-transitions.patch
-
-# Propagate codec PM clock errors before accessing registers.
-lemonades/0058-pm-clock-checked-lpass-codec-resume.patch
+# Fresh upstream Nura SM8250 7.3.0 integration (see UPSTREAM).
+nura-clean/0001-drm-msm-dp-configure-voltage-swing-and-pre-emphasis-.patch
+nura-clean/0002-drm-msm-dp-reset-cached-link_info-before-reading-DPC.patch
+nura-clean/0003-drm-msm-dp-keep-training-pattern-active-until-stream.patch
+nura-clean/0004-drm-msm-dp-reinit-video_comp-and-guard-stream-state-.patch
+nura-clean/0005-drm-msm-dp-avoid-synchronous-runtime-PM-put-from-HPD.patch
+nura-clean/0006-drm-msm-dp-track-DP_SINK_COUNT-capability-and-sync-p.patch
+nura-clean/0007-drm-msm-dp-fix-HPD-plugged-AUX-gate-and-runtime-PM-t.patch
+nura-clean/0008-drm-msm-dp-keep-PHY-initialized-while-plugged-across.patch
+nura-clean/0009-drm-msm-dp-re-read-EDID-on-demand-in-get_modes-when-.patch
+nura-clean/0010-drm-msm-dp-guard-internal-HPD-state-checks-when-exte.patch
+nura-clean/0011-drm-msm-dp-dispatch-native-IRQ_HPD-directly-to-msm_d.patch
+nura-clean/0012-media-iris-apply-the-capture-buffer-minimum-in-queue.patch
+nura-clean/0013-media-iris-translate-Gen1-profile-level-to-HFI-enume.patch
+nura-clean/0014-media-iris-default-the-Gen1-encoder-level-to-a-usabl.patch
+nura-clean/0015-media-iris-size-QC08C-buffers-to-fit-field-coded-pic.patch
+nura-clean/0016-media-iris-split-Gen2-firmware-data-for-vpu2-generat.patch
+nura-clean/0017-media-iris-move-the-decode-format-list-into-the-firm.patch
+nura-clean/0018-media-iris-support-read-only-controls.patch
+nura-clean/0019-media-iris-add-VP8-decode-support-on-Gen1-firmware.patch
+nura-clean/0020-media-iris-add-MPEG1-and-MPEG2-decode-support-on-Gen.patch
+nura-clean/0021-media-iris-support-interlaced-MPEG2-content.patch
+nura-clean/0022-media-iris-move-the-encode-format-list-into-the-firm.patch
+nura-clean/0023-media-iris-accept-gen1-encoder-output-at-a-non-zero-.patch
+nura-clean/0024-media-iris-add-VP8-encode-support-on-Gen1-firmware.patch
+nura-clean/0025-media-iris-give-the-gen1-encoder-the-visible-frame-s.patch
+nura-clean/0026-media-iris-decode-10-bit-streams-on-HFI-gen1-platfor.patch
+nura-clean/0027-media-iris-add-NV21-encoder-input.patch
+nura-clean/0028-media-iris-size-the-encoder-buffers-for-10-bit-input.patch
+nura-clean/0029-media-iris-encode-from-P010-and-QC10C.patch
+nura-clean/0030-arm64-dts-qcom-adapt-Nura-OnePlus-8T-board-for-Lemon.patch
+nura-clean/0031-power-supply-retain-Lemonades-MP2650-charge-limit-dr.patch
+nura-clean/0032-usb-typec-fsa4480-retain-USB2-routing-in-four-lane-D.patch
+nura-clean/0033-phy-qcom-qmp-combo-do-not-drop-the-pipe-clock-after-.patch
+nura-clean/0034-phy-qcom-qmp-combo-let-the-USB-controller-guard-reco.patch
+nura-clean/0035-phy-qcom-qmp-combo-hold-USB3-in-reset-in-SAFE-and-fo.patch
+nura-clean/0036-usb-dwc3-qcom-legacy-retain-the-USB2-clock-during-fo.patch
+nura-clean/0037-usb-typec-restore-DP-mux-state-when-reconfiguration-.patch
+nura-clean/0038-usb-typec-qcom-program-the-CC-mode-in-set_cc.patch
+nura-clean/0039-usb-typec-qcom-hold-orientation-and-defer-the-VBUS-c.patch
+nura-clean/0040-drm-msm-dsi-release-PLL-bias-references-after-a-lock.patch
+nura-clean/0041-drm-msm-dsi-keep-the-digital-top-powered-for-PLL-and.patch
+nura-clean/0042-drm-msm-dpu-reset-unassigned-resource-slots-to-NULL-.patch
+nura-clean/0043-drm-msm-dpu-save-LMs-in-encoder-mode_set-for-cleanup.patch
+nura-clean/0044-drm-msm-dpu-use-common-helper-cleanup-function-in-cm.patch
+nura-clean/0045-drm-msm-dpu-Match-setup_dither-cleanup-to-the-way-it.patch
+nura-clean/0046-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
+nura-clean/0047-media-iris-encode-the-requested-size-not-the-aligned.patch
+nura-clean/0048-usb-typec-tcpm-add-an-optional-power-role-swap-callb.patch

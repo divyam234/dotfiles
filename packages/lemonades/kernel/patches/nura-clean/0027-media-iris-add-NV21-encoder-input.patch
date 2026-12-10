@@ -1,0 +1,132 @@
+From 448da20c125cdc9cfe8a91a8720d7979887cd9a8 Mon Sep 17 00:00:00 2001
+From: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+Date: Sun, 6 Dec 2026 01:09:49 +0200
+Subject: [PATCH 27/48] media: iris: add NV21 encoder input
+
+The encoder firmware takes NV21 input on both HFI generations, but the
+driver only offers NV12, so userspace with NV21 frames, as cameras often
+produce them, has to convert every frame before encoding.
+
+Offer NV21 as encoder input alongside NV12, with the same layout, and
+pass the HFI NV21 colour format for it.
+
+The decoder is left alone: asked for NV21 output, the firmware of both
+generations still writes NV12.
+
+Signed-off-by: Dmitry Baryshkov <dmitry.baryshkov@oss.qualcomm.com>
+---
+ .../qcom/iris/iris_hfi_gen1_command.c         |  5 ++-
+ .../qcom/iris/iris_hfi_gen1_defines.h         |  1 +
+ .../qcom/iris/iris_hfi_gen2_command.c         | 38 ++++++++++---------
+ drivers/media/platform/qcom/iris/iris_venc.c  |  5 ++-
+ 4 files changed, 27 insertions(+), 22 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+index 7f4556b42..55e7cf563 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -957,6 +957,8 @@ static int iris_hfi_gen1_decide_core(struct iris_inst *inst, u32 plane)
+ static u32 iris_hfi_gen1_color_format(u32 pixelformat)
+ {
+ 	switch (pixelformat) {
++	case V4L2_PIX_FMT_NV21:
++		return HFI_COLOR_FORMAT_NV21;
+ 	case V4L2_PIX_FMT_QC08C:
+ 		return HFI_COLOR_FORMAT_NV12_UBWC;
+ 	case V4L2_PIX_FMT_P010:
+@@ -1000,8 +1002,7 @@ static int iris_hfi_gen1_set_raw_format(struct iris_inst *inst, u32 plane)
+ 	} else {
+ 		pixelformat = inst->fmt_src->fmt.pix_mp.pixelformat;
+ 		fmt.buffer_type = HFI_BUFFER_INPUT;
+-		fmt.format = pixelformat == V4L2_PIX_FMT_NV12 ?
+-			HFI_COLOR_FORMAT_NV12 : HFI_COLOR_FORMAT_NV12_UBWC;
++		fmt.format = iris_hfi_gen1_color_format(pixelformat);
+ 		ret = hfi_gen1_set_property(inst, ptype, &fmt, sizeof(fmt));
+ 	}
+ 
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+index 181bcb8ab..2ea4bbbe7 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_defines.h
+@@ -162,6 +162,7 @@
+ #define HFI_PROPERTY_PARAM_VDEC_COLOUR_SPACE		0x100300a
+ #define HFI_CORE_ID_1					1
+ #define HFI_COLOR_FORMAT_NV12				0x02
++#define HFI_COLOR_FORMAT_NV21				0x03
+ #define HFI_COLOR_FORMAT_P010				0x4003
+ #define HFI_COLOR_FORMAT_NV12_UBWC			0x8002
+ #define HFI_COLOR_FORMAT_YUV420_TP10_UBWC		0xc002
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen2_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen2_command.c
+index 388a36ff2..3ba9e1d77 100644
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen2_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen2_command.c
+@@ -478,26 +478,27 @@ static int iris_hfi_gen2_set_colorformat(struct iris_inst *inst, u32 plane)
+ 	u32 port = iris_hfi_gen2_get_port(inst, plane);
+ 	u32 hfi_colorformat, pixelformat;
+ 
+-	if (inst->domain == DECODER) {
++	if (inst->domain == DECODER)
+ 		pixelformat = inst->fmt_dst->fmt.pix_mp.pixelformat;
+-		switch (pixelformat) {
+-		case V4L2_PIX_FMT_NV12:
+-			hfi_colorformat = HFI_COLOR_FMT_NV12;
+-			break;
+-		case V4L2_PIX_FMT_QC08C:
+-			hfi_colorformat = HFI_COLOR_FMT_NV12_UBWC;
+-			break;
+-		case V4L2_PIX_FMT_P010:
+-			hfi_colorformat = HFI_COLOR_FMT_P010;
+-			break;
+-		case V4L2_PIX_FMT_QC10C:
+-			hfi_colorformat = HFI_COLOR_FMT_TP10_UBWC;
+-			break;
+-		}
+-	} else {
++	else
+ 		pixelformat = inst->fmt_src->fmt.pix_mp.pixelformat;
+-		hfi_colorformat = pixelformat == V4L2_PIX_FMT_NV12 ?
+-			HFI_COLOR_FMT_NV12 : HFI_COLOR_FMT_NV12_UBWC;
++
++	switch (pixelformat) {
++	case V4L2_PIX_FMT_NV21:
++		hfi_colorformat = HFI_COLOR_FMT_NV21;
++		break;
++	case V4L2_PIX_FMT_QC08C:
++		hfi_colorformat = HFI_COLOR_FMT_NV12_UBWC;
++		break;
++	case V4L2_PIX_FMT_P010:
++		hfi_colorformat = HFI_COLOR_FMT_P010;
++		break;
++	case V4L2_PIX_FMT_QC10C:
++		hfi_colorformat = HFI_COLOR_FMT_TP10_UBWC;
++		break;
++	default:
++		hfi_colorformat = HFI_COLOR_FMT_NV12;
++		break;
+ 	}
+ 
+ 	return iris_hfi_gen2_session_set_property(inst,
+@@ -529,6 +530,7 @@ static int iris_hfi_gen2_set_linear_stride_scanline(struct iris_inst *inst, u32
+ 	scanline_uv = scanline_y / 2;
+ 
+ 	if (pixelformat != V4L2_PIX_FMT_NV12 &&
++	    pixelformat != V4L2_PIX_FMT_NV21 &&
+ 	    pixelformat != V4L2_PIX_FMT_P010)
+ 		return 0;
+ 
+diff --git a/drivers/media/platform/qcom/iris/iris_venc.c b/drivers/media/platform/qcom/iris/iris_venc.c
+index 356bbf356..b576861a0 100644
+--- a/drivers/media/platform/qcom/iris/iris_venc.c
++++ b/drivers/media/platform/qcom/iris/iris_venc.c
+@@ -80,8 +80,9 @@ int iris_venc_inst_init(struct iris_inst *inst)
+ }
+ 
+ static const u32 iris_venc_formats_out[] = {
+-	[IRIS_FMT_NV12] = V4L2_PIX_FMT_NV12,
+-	[IRIS_FMT_QC08C] = V4L2_PIX_FMT_QC08C,
++	V4L2_PIX_FMT_NV12,
++	V4L2_PIX_FMT_NV21,
++	V4L2_PIX_FMT_QC08C,
+ };
+ 
+ static bool check_format(struct iris_inst *inst, u32 pixfmt, u32 type)
