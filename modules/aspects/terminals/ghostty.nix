@@ -8,6 +8,7 @@
           enable = true;
           enableFishIntegration = true;
           settings = {
+            async-backend = "epoll";
             font-size = 12;
             font-thicken = true;
             window-decoration = false;
