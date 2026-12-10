@@ -6,20 +6,24 @@ in
   den.schema.host = {
     options.greeter = lib.mkOption {
       type = lib.types.submodule {
-        options.session = lib.mkOption {
-          type = lib.types.str;
-          default = "niri";
-          description = "Default session in the greeter's session picker.";
-        };
-        options.output.scale = lib.mkOption {
-          type = lib.types.nullOr (lib.types.addCheck lib.types.float (value: value > 0.0));
-          default = 1.25;
-          description = "Global greeter scale; null uses desktop output scales with automatic scaling for unlisted outputs.";
-        };
-        options.output.refreshRate = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Per-output refresh rates in Hz, e.g. DSI-1:60; DP-1:74.973.";
+        options = {
+          session = lib.mkOption {
+            type = lib.types.str;
+            default = "niri";
+            description = "Default session in the greeter's session picker.";
+          };
+          output = {
+            scale = lib.mkOption {
+              type = lib.types.nullOr (lib.types.addCheck lib.types.float (value: value > 0.0));
+              default = 1.25;
+              description = "Global greeter scale; null uses desktop output scales with automatic scaling for unlisted outputs.";
+            };
+            refreshRate = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Per-output refresh rates in Hz, e.g. DSI-1:60; DP-1:74.973.";
+            };
+          };
         };
       };
       default = { };

@@ -23,16 +23,20 @@
           ./modem.nix
         ];
         system.stateVersion = "26.05";
-        hardware.bluetooth = {
-          enable = true;
-          powerOnBoot = true;
+        hardware = {
+          bluetooth = {
+            enable = true;
+            powerOnBoot = true;
+          };
+          graphics = {
+            enable = true;
+            extraPackages = [ pkgs.qcom-va-driver ];
+          };
         };
         zramSwap = {
           enable = true;
           algorithm = "lz4";
         };
-        hardware.graphics.enable = true;
-        hardware.graphics.extraPackages = [ pkgs.qcom-va-driver ];
 
         # The driver installs an msm alias for libva auto-detection.
         environment.systemPackages = with pkgs; [
@@ -72,7 +76,10 @@
             "gpu"
             "memory"
             "swap"
-            { type = "disk"; folders = "/"; }
+            {
+              type = "disk";
+              folders = "/";
+            }
             "localip"
             "battery"
             "poweradapter"
