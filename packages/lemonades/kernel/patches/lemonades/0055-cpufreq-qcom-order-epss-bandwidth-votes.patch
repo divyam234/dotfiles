@@ -1,0 +1,177 @@
+Subject: [PATCH] cpufreq: qcom: order Lemonades EPSS bandwidth votes
+
+Keep interconnect capability per policy. Never raise EPSS frequency before
+its required bandwidth votes succeed. Use uncached bandwidth-only votes for
+the SM8250 OPP tables so a failed downvote cannot poison later updates.
+
+--- a/drivers/cpufreq/qcom-cpufreq-hw.c
++++ b/drivers/cpufreq/qcom-cpufreq-hw.c
+@@ -65,1 +65,3 @@
+-	bool per_core_dcvs;
++	bool per_core_dcvs;
++	bool icc_scaling_enabled;
++	bool ordered_bw;
+@@ -78,1 +79,0 @@
+-static bool icc_scaling_enabled;
+@@ -83,2 +84,3 @@
+-	unsigned long freq_hz = freq_khz * 1000;
+-	struct dev_pm_opp *opp;
++	struct qcom_cpufreq_data *data = policy->driver_data;
++	unsigned long freq_hz = freq_khz * 1000;
++	struct dev_pm_opp *opp;
+@@ -96,1 +98,4 @@
+-	ret = dev_pm_opp_set_opp(dev, opp);
++	if (data->ordered_bw)
++		ret = dev_pm_opp_set_bw_only(dev, opp);
++	else
++		ret = dev_pm_opp_set_opp(dev, opp);
+@@ -101,1 +106,2 @@
+-static int qcom_cpufreq_update_opp(struct device *cpu_dev,
++static int qcom_cpufreq_update_opp(struct qcom_cpufreq_data *data,
++				   struct device *cpu_dev,
+@@ -109,1 +115,1 @@
+-	if (!icc_scaling_enabled)
++	if (!data->icc_scaling_enabled)
+@@ -197,13 +203,48 @@
+-static int qcom_cpufreq_hw_target_index(struct cpufreq_policy *policy,
+-					unsigned int index)
+-{
+-	struct qcom_cpufreq_data *data = policy->driver_data;
+-	unsigned long freq = policy->freq_table[index].frequency;
+-
+-	qcom_cpufreq_write_index(data, policy, index);
+-
+-	if (icc_scaling_enabled)
+-		qcom_cpufreq_set_bw(policy, freq);
+-
+-	return 0;
+-}
++static unsigned int qcom_cpufreq_get_freq(struct cpufreq_policy *policy);
++
++static int qcom_cpufreq_hw_target_index(struct cpufreq_policy *policy,
++					unsigned int index)
++{
++	struct qcom_cpufreq_data *data = policy->driver_data;
++	unsigned long freq = policy->freq_table[index].frequency;
++	unsigned int old_freq;
++	int ret;
++
++	if (!data->ordered_bw) {
++		qcom_cpufreq_write_index(data, policy, index);
++		if (data->icc_scaling_enabled)
++			qcom_cpufreq_set_bw(policy, freq);
++		return 0;
++	}
++
++	/* SM8250 EPSS controls its own voltage and clock. The DT OPPs
++	 * supply monotonically increasing DDR/L3 bandwidth requirements.
++	 * Never request a higher CPU rate without a successful vote.
++	 */
++	old_freq = qcom_cpufreq_get_freq(policy);
++	if (!old_freq || old_freq == CPUFREQ_ENTRY_INVALID ||
++	    old_freq == CPUFREQ_TABLE_END)
++		old_freq = UINT_MAX;
++	if (freq >= old_freq) {
++		ret = qcom_cpufreq_set_bw(policy, freq);
++		if (ret)
++			return ret;
++	}
++
++	qcom_cpufreq_write_index(data, policy, index);
++	/* Complete the MMIO request before submitting a lower bandwidth vote. */
++	readl(data->base + qcom_cpufreq.soc_data->reg_perf_state);
++
++	if (freq < old_freq) {
++		ret = qcom_cpufreq_set_bw(policy, freq);
++		if (ret)
++			/* The CPU rate has changed. Report its actual transition,
++			 * not a fictitious rollback. Retry the uncached vote on
++			 * the next transition.
++			 */
++			pr_warn_ratelimited("CPU%u: bandwidth downvote to %lu kHz failed: %d\n",
++					    policy->cpu, freq, ret);
++	}
++
++	return 0;
++}
+@@ -295,1 +336,1 @@
+-		icc_scaling_enabled = true;
++		drv_data->icc_scaling_enabled = true;
+@@ -310,1 +351,1 @@
+-		icc_scaling_enabled = false;
++		drv_data->icc_scaling_enabled = false;
+@@ -347,1 +388,1 @@
+-			if (!qcom_cpufreq_update_opp(cpu_dev, freq, volt)) {
++			if (!qcom_cpufreq_update_opp(drv_data, cpu_dev, freq, volt)) {
+@@ -390,1 +431,1 @@
+-				if (!qcom_cpufreq_update_opp(cpu_dev, prev_freq, volt)) {
++				if (!qcom_cpufreq_update_opp(drv_data, cpu_dev, prev_freq, volt)) {
+@@ -717,1 +758,24 @@
+-	return qcom_cpufreq_hw_lmh_init(policy, index);
++	data->ordered_bw = data->icc_scaling_enabled &&
++			   of_machine_is_compatible("oneplus,lemonades");
++	if (data->ordered_bw) {
++		struct cpufreq_frequency_table *pos;
++		unsigned int max_freq = 0;
++
++		/* Start with a sufficient vote even if the firmware left the
++		 * performance register at a row absent from the OPP table.
++		 */
++		cpufreq_for_each_valid_entry(pos, policy->freq_table)
++			max_freq = max(max_freq, pos->frequency);
++		ret = qcom_cpufreq_set_bw(policy, max_freq);
++		if (ret) {
++			dev_err(dev, "Domain-%d initial bandwidth vote failed: %d\n",
++				index, ret);
++			dev_pm_opp_remove_all_dynamic(cpu_dev);
++			dev_pm_opp_of_cpumask_remove_table(policy->cpus);
++			kfree(policy->freq_table);
++			policy->freq_table = NULL;
++			return ret;
++		}
++	}
++
++	return qcom_cpufreq_hw_lmh_init(policy, index);
+--- a/drivers/opp/core.c
++++ b/drivers/opp/core.c
+@@ -1178,1 +1178,25 @@
+-static int _set_opp_level(struct device *dev, struct dev_pm_opp *opp)
++/**
++ * dev_pm_opp_set_bw_only() - Apply an OPP's interconnect votes without
++ * changing clocks, regulators, required OPPs or the cached current OPP.
++ * @dev: Device associated with the OPP table.
++ * @opp: OPP containing the bandwidth requests.
++ *
++ * The caller owns frequency sequencing and serializes transitions.
++ * The operation is uncached so a subsequent call retries failed votes.
++ *
++ * Return: 0 on success, or a negative error.
++ */
++int dev_pm_opp_set_bw_only(struct device *dev, struct dev_pm_opp *opp)
++{
++	struct opp_table *opp_table __free(put_opp_table) = _find_opp_table(dev);
++
++	if (IS_ERR(opp_table))
++		return PTR_ERR(opp_table);
++	if (IS_ERR_OR_NULL(opp) || opp->opp_table != opp_table || !opp->bandwidth)
++		return -EINVAL;
++
++	return _set_opp_bw(opp_table, opp, dev);
++}
++EXPORT_SYMBOL_GPL(dev_pm_opp_set_bw_only);
++
++static int _set_opp_level(struct device *dev, struct dev_pm_opp *opp)
+--- a/include/linux/pm_opp.h
++++ b/include/linux/pm_opp.h
+@@ -217,1 +217,2 @@
+-int dev_pm_opp_set_opp(struct device *dev, struct dev_pm_opp *opp);
++int dev_pm_opp_set_opp(struct device *dev, struct dev_pm_opp *opp);
++int dev_pm_opp_set_bw_only(struct device *dev, struct dev_pm_opp *opp);
+@@ -472,1 +473,6 @@
+-static inline int dev_pm_opp_set_sharing_cpus(struct device *cpu_dev, const struct cpumask *cpumask)
++static inline int dev_pm_opp_set_bw_only(struct device *dev, struct dev_pm_opp *opp)
++{
++	return -EOPNOTSUPP;
++}
++
++static inline int dev_pm_opp_set_sharing_cpus(struct device *cpu_dev, const struct cpumask *cpumask)

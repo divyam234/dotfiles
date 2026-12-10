@@ -1,0 +1,123 @@
+Subject: [PATCH] drm/msm: order frame bookkeeping and A650 host votes
+
+Publish pending frame accounting before starting display hardware. Avoid
+raising A650 clocks before required host OPP votes and reject invalid GPU
+utilization samples after a counter reset.
+
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -1040,1 +1040,14 @@
+-static int dpu_crtc_kickoff_clone_mode(struct drm_crtc *crtc)
++static void dpu_crtc_begin_frame(struct drm_crtc *crtc)
++{
++	struct dpu_crtc *dpu_crtc = to_dpu_crtc(crtc);
++
++	/* Publish bookkeeping before a flush can generate a completion IRQ. */
++	reinit_completion(&dpu_crtc->frame_done_comp);
++	if (atomic_inc_return(&dpu_crtc->frame_pending) == 1)
++		DRM_DEBUG_ATOMIC("crtc%d first commit\n", crtc->base.id);
++	else
++		DRM_DEBUG_ATOMIC("crtc%d commit\n", crtc->base.id);
++	dpu_crtc->play_count++;
++}
++
++static int dpu_crtc_kickoff_clone_mode(struct drm_crtc *crtc)
+@@ -1069,2 +1082,3 @@
+-	dpu_encoder_kickoff(wb_encoder);
+-	dpu_encoder_kickoff(rt_encoder);
++	dpu_crtc_begin_frame(crtc);
++	dpu_encoder_kickoff(wb_encoder);
++	dpu_encoder_kickoff(rt_encoder);
+@@ -1083,4 +1097,3 @@
+-void dpu_crtc_commit_kickoff(struct drm_crtc *crtc)
+-{
+-	struct drm_encoder *encoder;
+-	struct dpu_crtc *dpu_crtc = to_dpu_crtc(crtc);
++void dpu_crtc_commit_kickoff(struct drm_crtc *crtc)
++{
++	struct drm_encoder *encoder;
+@@ -1120,3 +1133,4 @@
+-		dpu_vbif_clear_errors(dpu_kms);
+-
+-		drm_for_each_encoder_mask(encoder, crtc->dev,
++		dpu_vbif_clear_errors(dpu_kms);
++
++		dpu_crtc_begin_frame(crtc);
++		drm_for_each_encoder_mask(encoder, crtc->dev,
+@@ -1129,9 +1142,0 @@
+-	if (atomic_inc_return(&dpu_crtc->frame_pending) == 1) {
+-		/* acquire bandwidth and other resources */
+-		DRM_DEBUG_ATOMIC("crtc%d first commit\n", crtc->base.id);
+-	} else
+-		DRM_DEBUG_ATOMIC("crtc%d commit\n", crtc->base.id);
+-
+-	dpu_crtc->play_count++;
+-
+-	reinit_completion(&dpu_crtc->frame_done_comp);
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+@@ -183,4 +183,5 @@
+-	unsigned long gpu_freq;
+-	int ret = 0;
+-
+-	gpu_freq = dev_pm_opp_get_freq(opp);
++	unsigned long gpu_freq;
++	bool ordered_host_vote = false, voted = false;
++	int ret = 0;
++
++	gpu_freq = dev_pm_opp_get_freq(opp);
+@@ -235,4 +236,20 @@
+-	if (suspended)
+-		goto commit;
+-
+-	if (!gmu->legacy) {
++	if (suspended)
++		goto commit;
++
++	/* A650 uses host OPP votes rather than GMU bandwidth indices.
++	 * Raise host resources before increasing the firmware clock vote.
++	 */
++	ordered_host_vote = of_machine_is_compatible("oneplus,lemonades") &&
++			    !a6xx_gmu_scales_bw(gmu) && !gmu->legacy;
++	if (ordered_host_vote && gpu_freq >= gmu->freq) {
++		ret = dev_pm_opp_set_opp(&gpu->pdev->dev, opp);
++		if (ret) {
++			gmu->host_vote_pending = true;
++			return ret;
++		}
++		voted = true;
++		/* If HFI fails, keep resources high and retry next time. */
++		gmu->host_vote_pending = true;
++	}
++
++	if (!gmu->legacy) {
+@@ -270,2 +287,2 @@
+-	if (!bw_index || gmu->legacy)
+-		ret = dev_pm_opp_set_opp(&gpu->pdev->dev, opp);
++	if ((!bw_index || gmu->legacy) && !voted)
++		ret = dev_pm_opp_set_opp(&gpu->pdev->dev, opp);
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -100,3 +100,10 @@
+-	busy_cycles = gpu->funcs->gpu_busy(gpu, &sample_rate);
+-	busy_time = busy_cycles - df->busy_cycles;
+-	df->busy_cycles = busy_cycles;
++	busy_cycles = gpu->funcs->gpu_busy(gpu, &sample_rate);
++	if (!sample_rate || busy_cycles < df->busy_cycles) {
++		/* Rebase after a hardware counter reset, not an unsigned wrap. */
++		df->busy_cycles = busy_cycles;
++		mutex_unlock(&df->lock);
++		status->busy_time = 0;
++		return -EAGAIN;
++	}
++	busy_time = busy_cycles - df->busy_cycles;
++	df->busy_cycles = busy_cycles;
+@@ -106,6 +113,2 @@
+-	busy_time *= USEC_PER_SEC;
+-	busy_time = div64_ul(busy_time, sample_rate);
+-	if (WARN_ON(busy_time > ~0LU))
+-		busy_time = ~0LU;
+-
+-	status->busy_time = busy_time;
++	busy_time = mul_u64_u32_div(busy_time, USEC_PER_SEC, sample_rate);
++	status->busy_time = min_t(u64, busy_time, status->total_time);

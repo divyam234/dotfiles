@@ -36,6 +36,31 @@ let
     fi
     exit "$status"
   '';
+  traceSetup = pkgs.writeShellScript "lemonades-trace-setup" ''
+    set -eu
+    cd /sys/kernel/tracing/instances
+    setup() {
+      name=$1
+      shift
+      ${pkgs.coreutils}/bin/mkdir -p "$name"
+      echo 0 > "$name/tracing_on"
+      echo 256 > "$name/buffer_size_kb"
+      for event in "$@"; do
+        if [ -e "$name/events/$event/enable" ]; then
+          echo 1 > "$name/events/$event/enable"
+        else
+          echo "Tracepoint unavailable: $event" >&2
+        fi
+      done
+      echo 1 > "$name/tracing_on"
+    }
+    setup lemonades_diag power/cpu_frequency power/cpu_idle \
+      rpmh/rpmh_send_msg rpmh/rpmh_tx_done drm_msm_gpu/msm_gpu_freq_change
+    setup lemonades_graphics drm_msm_gpu/msm_gpu_submit \
+      drm_msm_gpu/msm_gpu_submit_retired dpu/dpu_kms_wait_for_commit_done \
+      dpu/dpu_crtc_complete_commit dma_fence/dma_fence_wait_start \
+      dma_fence/dma_fence_wait_end dma_fence/dma_fence_signaled
+  '';
 in
 {
   boot.kernel.sysctl = {
@@ -45,6 +70,11 @@ in
     "kernel.softlockup_panic" = 0;
     "kernel.panic_on_rcu_stall" = 0;
     "kernel.panic" = 0;
+    "kernel.sysrq" = 24;
+    "kernel.softlockup_all_cpu_backtrace" = 1;
+    "kernel.hung_task_all_cpu_backtrace" = 1;
+    "kernel.hung_task_timeout_secs" = 60;
+    "kernel.hung_task_panic" = 0;
   };
 
   services.udev.extraRules = ''
@@ -52,6 +82,18 @@ in
   '';
 
   systemd = {
+    services.lemonades-trace-setup = {
+      description = "Initialize bounded Lemonades diagnostic trace buffers";
+      wantedBy = [ "multi-user.target" ];
+      unitConfig.RequiresMountsFor = "/sys/kernel/tracing";
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = traceSetup;
+        TimeoutStartSec = 15;
+      };
+    };
+
     services."lemonades-gpu-dump@" = {
       description = "Capture Lemonades GPU device coredump %i";
       serviceConfig = {

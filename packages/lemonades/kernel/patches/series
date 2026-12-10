@@ -156,3 +156,15 @@ lemonades/0053-misc-fastrpc-serialize-transport-teardown.patch
 
 # Confirm firmware DMA ownership before releasing session buffers.
 iris-vaapi/0054-media-iris-confirm-quiescence-before-buffer-release.patch
+
+# Order EPSS bandwidth votes and keep interconnect state per policy.
+lemonades/0055-cpufreq-qcom-order-epss-bandwidth-votes.patch
+
+# Serialize LPASS firmware vote handle ownership and validate response lengths.
+lemonades/0056-asoc-q6afe-serialize-lpass-vote-handle.patch
+
+# Order display frame bookkeeping and A650 OPP votes.
+lemonades/0057-drm-msm-order-frame-and-gmu-transitions.patch
+
+# Propagate codec PM clock errors before accessing registers.
+lemonades/0058-pm-clock-checked-lpass-codec-resume.patch

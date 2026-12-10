@@ -60,6 +60,10 @@ let
     HARDLOCKUP_DETECTOR = yes;
     IRQ_TIME_ACCOUNTING = yes;
     SOFTLOCKUP_DETECTOR_INTR_STORM = yes;
+    PSTORE_FTRACE = yes;
+    WATCHDOG_SYSFS = yes;
+    NETCONSOLE = yes;
+    NETCONSOLE_DYNAMIC = yes;
 
     # BTF is required by systemd BPF filesystem restrictions.
     DEBUG_INFO_NONE = no;
