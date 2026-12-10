@@ -23,7 +23,11 @@ stdenv.mkDerivation {
     hash = "sha256-TUHbdZWO+JvsnsrW519pNNNpNteNgTh50NJz4OTFyM4=";
   };
 
-  patches = [ ./gen1-encoder.patch ];
+  patches = [
+    ./gen1-encoder.patch
+    ./vp8-decode.patch
+    ./vp8-encode.patch
+  ];
 
   strictDeps = true;
 

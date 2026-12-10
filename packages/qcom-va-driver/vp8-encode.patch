@@ -1,0 +1,437 @@
+Subject: [PATCH] vaapi: add stateful VP8 CBR encoding
+
+Firmware-managed quantization and filtering.
+
+diff --git a/src/backend.cpp b/src/backend.cpp
+index fa953c7..e43d087 100644
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -88,12 +88,13 @@ template <class F> VAStatus guard(VADriverContextP ctx, F f) noexcept {
+     }
+ static bool supported(const Driver &d, VAProfile p) {
+     return p == VAProfileH264ConstrainedBaseline || p == VAProfileH264Main ||
+-           p == VAProfileH264High || is_hevc(p) || is_vp9(p) || (is_vp8(p) && d.vp8) || (is_av1(p) && d.av1);
++           p == VAProfileH264High || is_hevc(p) || is_vp9(p) || (is_vp8(p) && (d.vp8 || d.encoder_vp8)) || (is_av1(p) && d.av1);
+ }
+ static bool encode_supported(const Driver &d, VAProfile p, VAEntrypoint e) {
+     return !d.encoder_device.empty() && e == VAEntrypointEncSlice &&
+            (p == VAProfileH264ConstrainedBaseline || p == VAProfileH264Main ||
+             p == VAProfileH264High || p == VAProfileHEVCMain ||
++            (is_vp8(p) && d.encoder_vp8) ||
+             (p == VAProfileHEVCMain10 && d.encoder_main10));
+ }
+ static unsigned encode_attribute(VAConfigAttribType type, VAProfile profile) {
+@@ -125,7 +126,7 @@ static unsigned encode_attribute(VAConfigAttribType type, VAProfile profile) {
+         // Main10 encoding takes P010 only; Iris has no 8-bit to Main10 path.
+         return profile == VAProfileHEVCMain10 ? VA_RT_FORMAT_YUV420_10 : VA_RT_FORMAT_YUV420;
+     case VAConfigAttribRateControl:
+-        return VA_RC_CQP | VA_RC_CBR | VA_RC_VBR;
++        return is_vp8(profile) ? VA_RC_CBR : VA_RC_CQP | VA_RC_CBR | VA_RC_VBR;
+     case VAConfigAttribEncPackedHeaders:
+         return VA_ENC_PACKED_HEADER_NONE;
+     case VAConfigAttribEncInterlaced:
+@@ -275,7 +276,7 @@ API(query_profiles, (VADriverContextP ctx, VAProfile *out, int *count), (void)d;
+     out[0] = VAProfileH264ConstrainedBaseline; out[1] = VAProfileH264Main;
+     out[2] = VAProfileH264High; out[3] = VAProfileHEVCMain; out[4] = VAProfileHEVCMain10;
+     out[5] = VAProfileVP9Profile0; out[6] = VAProfileVP9Profile2; *count = 7;
+-    if (d.vp8) out[(*count)++] = VAProfileVP8Version0_3;
++    if (d.vp8 || d.encoder_vp8) out[(*count)++] = VAProfileVP8Version0_3;
+     if (d.av1) out[(*count)++] = VAProfileAV1Profile0;
+     if (vpp_supported(VAProfileNone, VAEntrypointVideoProc)) out[(*count)++] = VAProfileNone;
+     return VA_STATUS_SUCCESS;)
+@@ -284,7 +285,9 @@ API(query_entrypoints, (VADriverContextP ctx, VAProfile profile, VAEntrypoint *o
+     check(supported(d, profile) || vpp_supported(profile, VAEntrypointVideoProc),
+           "unsupported profile", VA_STATUS_ERROR_UNSUPPORTED_PROFILE);
+     check(out && count, "null entrypoints", VA_STATUS_ERROR_INVALID_PARAMETER);
+-    out[0] = profile == VAProfileNone ? VAEntrypointVideoProc : VAEntrypointVLD; *count = 1;
++    *count = 0;
++    if (!is_vp8(profile) || d.vp8)
++        out[(*count)++] = profile == VAProfileNone ? VAEntrypointVideoProc : VAEntrypointVLD;
+     if (encode_supported(d, profile, VAEntrypointEncSlice)) out[(*count)++] = VAEntrypointEncSlice;
+     return VA_STATUS_SUCCESS;)
+ API(
+@@ -293,7 +296,7 @@ API(
+     (void)d;
+     check(supported(d, profile) || vpp_supported(profile, VAEntrypointVideoProc),
+           "unsupported profile", VA_STATUS_ERROR_UNSUPPORTED_PROFILE);
+-    check((supported(d, profile) && entry == VAEntrypointVLD) || vpp_supported(profile, entry) ||
++    check((supported(d, profile) && entry == VAEntrypointVLD && (!is_vp8(profile) || d.vp8)) || vpp_supported(profile, entry) ||
+               encode_supported(d, profile, entry),
+           "unsupported entrypoint", VA_STATUS_ERROR_UNSUPPORTED_ENTRYPOINT);
+     for (int i = 0; i < count; ++i) {
+@@ -334,10 +337,10 @@ API(
+      VAConfigID *id),
+     check(supported(d, p) || vpp_supported(p, VAEntrypointVideoProc), "unsupported profile",
+           VA_STATUS_ERROR_UNSUPPORTED_PROFILE);
+-    check((supported(d, p) && e == VAEntrypointVLD) || vpp_supported(p, e) ||
++    check((supported(d, p) && e == VAEntrypointVLD && (!is_vp8(p) || d.vp8)) || vpp_supported(p, e) ||
+               encode_supported(d, p, e),
+           "unsupported entrypoint", VA_STATUS_ERROR_UNSUPPORTED_ENTRYPOINT);
+-    Config config{p, e, VA_RC_CQP}; check(id, "null config ID", VA_STATUS_ERROR_INVALID_PARAMETER);
++    Config config{p, e, is_vp8(p) ? VA_RC_CBR : VA_RC_CQP}; check(id, "null config ID", VA_STATUS_ERROR_INVALID_PARAMETER);
+     for (int i = 0; i < count; ++i) {
+         if (e == VAEntrypointEncSlice) {
+             const auto type = attrs[i].type;
+@@ -616,6 +619,7 @@ API(
+     auto c = std::make_shared<Context>(); c->profile = config.profile;
+     c->entrypoint = config.entrypoint; c->encode_settings.rate_control = config.rate_control;
+     c->encode_settings.hevc = is_hevc(c->profile);
++    c->encode_settings.vp8 = is_vp8(c->profile);
+     c->encode_settings.main10 = c->profile == VAProfileHEVCMain10;
+     if (c->entrypoint == VAEntrypointEncSlice)
+         check(w <= 3840 && h <= 2160 && !(w & 1) && !(h & 1), "unsupported encoder dimensions",
+@@ -650,7 +654,8 @@ API(create_buffer,
+           : encoding
+               ? (type == VAEncSequenceParameterBufferType ||
+                  type == VAEncPictureParameterBufferType || type == VAEncSliceParameterBufferType ||
+-                 type == VAEncMiscParameterBufferType || type == VAEncCodedBufferType)
++                 type == VAEncMiscParameterBufferType || type == VAEncCodedBufferType ||
++                 (is_vp8(c->profile) && type == VAQMatrixBufferType))
+               : (type == VAPictureParameterBufferType || type == VAIQMatrixBufferType ||
+                  type == VASliceParameterBufferType || type == VASliceDataBufferType ||
+                  (is_vp8(c->profile) && type == VAProbabilityBufferType)),
+@@ -897,17 +902,17 @@ API(
+     } if (c->entrypoint == VAEntrypointEncSlice) {
+         check(c->encode_picture.has_params, "missing encode picture",
+               VA_STATUS_ERROR_INVALID_PARAMETER);
+-        auto coded = buffer(d, c->encode_picture.coded_buffer(c->encode_settings.hevc));
++        auto coded = buffer(d, c->encode_picture.coded_buffer(c->encode_settings.hevc, c->encode_settings.vp8));
+         check(coded->type == VAEncCodedBufferType && coded->context_id == id,
+               "invalid encode output buffer", VA_STATUS_ERROR_INVALID_BUFFER);
+-        auto reconstruction = surface(d, c->encode_picture.reconstruction(c->encode_settings.hevc));
++        auto reconstruction = surface(d, c->encode_picture.reconstruction(c->encode_settings.hevc, c->encode_settings.vp8));
+         synchronize_encode(reconstruction->encode_task);
+         if (!c->encoder) {
+             check(ctx->drm_state, "encoding requires a DRM display");
+             c->encoder = std::make_shared<Encoder>(
+                 d.encoder_device,
+-                c->encode_settings.hevc ? std::min(c->width, target->width) : c->width,
+-                c->encode_settings.hevc ? std::min(c->height, target->height) : c->height,
++                (c->encode_settings.hevc || c->encode_settings.vp8) ? std::min(c->width, target->width) : c->width,
++                (c->encode_settings.hevc || c->encode_settings.vp8) ? std::min(c->height, target->height) : c->height,
+                 c->profile, c->encode_settings, c->encode_picture,
+                 static_cast<drm_state *>(ctx->drm_state)->fd);
+         }
+@@ -1224,6 +1229,7 @@ extern "C" VAStatus __vaDriverInit_1_0(VADriverContextP ctx) {
+         auto d = std::make_unique<Driver>();
+         d->device = find_device(d->av1, d->vp8);
+         d->encoder_device = find_encoder_device();
++        d->encoder_vp8 = !d->encoder_device.empty() && encoder_supports_vp8(d->encoder_device);
+         d->encoder_main10 =
+             !d->encoder_device.empty() && encoder_supports_main10(d->encoder_device);
+         ctx->version_major = VA_MAJOR_VERSION;
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index d016acd..af7fb70 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -185,14 +185,28 @@ void validate_hevc(const EncodeSettings &s, const EncodePicture &p, unsigned wid
+           "invalid HEVC filter or tier", VA_STATUS_ERROR_INVALID_PARAMETER);
+ }
+ void validate(const EncodeSettings &s, const EncodePicture &p, unsigned width, unsigned height) {
+-    if (s.hevc)
++    if (s.vp8) {
++        const auto &seq = s.vp8_sequence;
++        const auto &pic = p.vp8_params;
++        check(s.has_sequence && p.has_params && seq.frame_width == width &&
++                  seq.frame_height == height && !seq.frame_width_scale && !seq.frame_height_scale,
++              "invalid VP8 sequence", VA_STATUS_ERROR_INVALID_PARAMETER);
++        check(s.rate_control == VA_RC_CBR && !seq.error_resilient && !seq.kf_auto &&
++                  !pic.pic_flags.bits.version && pic.pic_flags.bits.show_frame &&
++                  !pic.pic_flags.bits.segmentation_enabled && !pic.ref_flags.bits.temporal_id &&
++                  pic.pic_flags.bits.refresh_last && !pic.pic_flags.bits.copy_buffer_to_golden &&
++                  !pic.pic_flags.bits.copy_buffer_to_alternate &&
++                  !pic.clamp_qindex_low && pic.clamp_qindex_high == 127,
++              "unsupported VP8 encode feature", VA_STATUS_ERROR_UNIMPLEMENTED);
++        // Firmware chooses quantization, filtering and partition layout.
++    } else if (s.hevc)
+         validate_hevc(s, p, width, height);
+     else
+         validate_h264(s, p, width, height);
+     check(s.fps_num && s.fps_den && s.fps_num >= s.fps_den &&
+               uint64_t(s.fps_num) <= uint64_t(s.fps_den) * 240,
+           "unsupported encode frame rate", VA_STATUS_ERROR_INVALID_PARAMETER);
+-    check(s.min_qp >= 1 && s.max_qp <= 51 && s.min_qp <= s.max_qp, "invalid encode QP limits",
++    check(s.vp8 || (s.min_qp >= 1 && s.max_qp <= 51 && s.min_qp <= s.max_qp), "invalid encode QP limits",
+           VA_STATUS_ERROR_INVALID_PARAMETER);
+     if (s.rate_control != VA_RC_CQP)
+         check(s.bitrate && s.bitrate <= s.peak_bitrate && s.peak_bitrate <= 245000000,
+@@ -235,6 +249,21 @@ std::string find_encoder_device() {
+     return {};
+ }
+ 
++bool encoder_supports_vp8(const std::string &device) {
++    int fd = open(device.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
++    if (fd < 0)
++        return false;
++    bool found = false;
++    v4l2_fmtdesc fmt{};
++    fmt.type = CAPTURE;
++    while (!call(fd, VIDIOC_ENUM_FMT, &fmt)) {
++        found |= fmt.pixelformat == V4L2_PIX_FMT_VP8;
++        ++fmt.index;
++    }
++    close(fd);
++    return found;
++}
++
+ bool encoder_supports_main10(const std::string &device) {
+     // Iris lists raw formats for the coded format selected on CAPTURE, so
+     // select HEVC before looking for P010 (V4L2 stateful encoder interface).
+@@ -264,6 +293,13 @@ bool encoder_supports_main10(const std::string &device) {
+ void render_encode_buffer(EncodeSettings &s, EncodePicture &p, const Buffer &b) {
+     switch (b.type) {
+     case VAEncSequenceParameterBufferType:
++        if (s.vp8) {
++            s.vp8_sequence = parameter<VAEncSequenceParameterBufferVP8>(b);
++            s.has_sequence = true;
++            if (!s.bitrate)
++                s.bitrate = s.peak_bitrate = s.vp8_sequence.bits_per_second;
++            break;
++        }
+         if (s.hevc) {
+             s.hevc_sequence = parameter<VAEncSequenceParameterBufferHEVC>(b);
+             s.has_sequence = true;
+@@ -290,13 +326,21 @@ void render_encode_buffer(EncodeSettings &s, EncodePicture &p, const Buffer &b)
+             s.bitrate = s.peak_bitrate = s.sequence.bits_per_second;
+         break;
+     case VAEncPictureParameterBufferType:
+-        if (s.hevc)
++        if (s.vp8)
++            p.vp8_params = parameter<VAEncPictureParameterBufferVP8>(b);
++        else if (s.hevc)
+             p.hevc_params = parameter<VAEncPictureParameterBufferHEVC>(b);
+         else
+             p.params = parameter<VAEncPictureParameterBufferH264>(b);
+         p.has_params = true;
+         break;
++    case VAQMatrixBufferType:
++        check(s.vp8 && s.rate_control == VA_RC_CBR, "unsupported quant matrix",
++              VA_STATUS_ERROR_UNSUPPORTED_BUFFERTYPE);
++        (void)parameter<VAQMatrixBufferVP8>(b);
++        break;
+     case VAEncSliceParameterBufferType:
++        check(!s.vp8, "VP8 has no encode slices", VA_STATUS_ERROR_UNSUPPORTED_BUFFERTYPE);
+         if (s.hevc) {
+             check(b.element_size >= sizeof(VAEncSliceParameterBufferHEVC),
+                   "short HEVC encode slice", VA_STATUS_ERROR_INVALID_BUFFER);
+@@ -600,7 +644,12 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+                  const EncodeSettings &s, const EncodePicture &p, int render_fd) {
+     // VA contexts may use macroblock-aligned dimensions (FFmpeg does this).
+     // The sequence crop determines the visible dimensions sent to Iris.
+-    if (!s.hevc) {
++    if (s.vp8) {
++        check(s.vp8_sequence.frame_width <= width && s.vp8_sequence.frame_height <= height,
++              "VP8 dimensions exceed context", VA_STATUS_ERROR_INVALID_PARAMETER);
++        width = s.vp8_sequence.frame_width;
++        height = s.vp8_sequence.frame_height;
++    } else if (!s.hevc) {
+         const auto &seq = s.sequence;
+         unsigned coded_width = unsigned(seq.picture_width_in_mbs) * 16;
+         unsigned coded_height = unsigned(seq.picture_height_in_mbs) * 16;
+@@ -628,9 +677,10 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+           VA_STATUS_ERROR_INVALID_PARAMETER);
+     const unsigned raw_format = main10 ? V4L2_PIX_FMT_P010 : V4L2_PIX_FMT_NV12;
+     auto impl = std::make_unique<Impl>(
+-        width, height, s, s.hevc ? 1 : p.params.pic_fields.bits.entropy_coding_mode_flag);
++        width, height, s, (s.hevc || s.vp8) ? 1 : p.params.pic_fields.bits.entropy_coding_mode_flag);
+     auto &e = *impl;
+-    e.filter = deblocking(p, s.hevc);
++    if (!s.vp8)
++        e.filter = deblocking(p, s.hevc);
+     e.render_fd = fcntl(render_fd, F_DUPFD_CLOEXEC, 0);
+     check(e.render_fd >= 0, "duplicate encoder DRM fd");
+     int coherent = 0;
+@@ -644,9 +694,10 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+     fmt.type = CAPTURE;
+     fmt.fmt.pix_mp.width = width;
+     fmt.fmt.pix_mp.height = height;
+-    fmt.fmt.pix_mp.pixelformat = s.hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264;
++    const unsigned codec = s.vp8 ? V4L2_PIX_FMT_VP8 : s.hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264;
++    fmt.fmt.pix_mp.pixelformat = codec;
+     checked(e.fd, VIDIOC_S_FMT, &fmt, "encoder S_FMT coded format");
+-    check(fmt.fmt.pix_mp.pixelformat == (s.hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264),
++    check(fmt.fmt.pix_mp.pixelformat == codec,
+           "Iris does not support the requested encode format", VA_STATUS_ERROR_UNSUPPORTED_PROFILE);
+     fmt = {};
+     fmt.type = OUTPUT;
+@@ -670,7 +721,9 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+     crop.r.width = width;
+     crop.r.height = height;
+     checked(e.fd, VIDIOC_S_SELECTION, &crop, "encoder S_SELECTION");
+-    if (s.hevc) {
++    if (s.vp8) {
++        e.control(V4L2_CID_MPEG_VIDEO_VP8_PROFILE, 0);
++    } else if (s.hevc) {
+         e.control(V4L2_CID_MPEG_VIDEO_HEVC_PROFILE, main10 ? V4L2_MPEG_VIDEO_HEVC_PROFILE_MAIN_10
+                                                            : V4L2_MPEG_VIDEO_HEVC_PROFILE_MAIN);
+         e.control(V4L2_CID_MPEG_VIDEO_HEVC_LEVEL,
+@@ -696,10 +749,12 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+     }
+     e.control(V4L2_CID_MPEG_VIDEO_B_FRAMES, 0);
+     // Keyframes follow VA picture requests; prevent autonomous periodic IDRs.
+-    e.control(V4L2_CID_MPEG_VIDEO_GOP_SIZE, std::numeric_limits<int>::max());
+-    e.control(V4L2_CID_MPEG_VIDEO_HEADER_MODE, V4L2_MPEG_VIDEO_HEADER_MODE_JOINED_WITH_1ST_FRAME);
+-    if (e.supports_control(V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR))
+-        e.control(V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1);
++    e.control(V4L2_CID_MPEG_VIDEO_GOP_SIZE, s.vp8 ? 65535 : std::numeric_limits<int>::max());
++    if (!s.vp8) {
++        e.control(V4L2_CID_MPEG_VIDEO_HEADER_MODE, V4L2_MPEG_VIDEO_HEADER_MODE_JOINED_WITH_1ST_FRAME);
++        if (e.supports_control(V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR))
++            e.control(V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1);
++    }
+     e.control(V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE, s.rate_control != VA_RC_CQP);
+     if (s.rate_control != VA_RC_CQP) {
+         e.control(V4L2_CID_MPEG_VIDEO_BITRATE_MODE, s.rate_control == VA_RC_CBR
+@@ -712,14 +767,16 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+             check(s.peak_bitrate == s.bitrate, "distinct peak bitrate requires Iris peak control",
+                   VA_STATUS_ERROR_UNIMPLEMENTED);
+     }
+-    e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MIN_QP : V4L2_CID_MPEG_VIDEO_H264_MIN_QP, s.min_qp);
+-    e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MAX_QP : V4L2_CID_MPEG_VIDEO_H264_MAX_QP, s.max_qp);
+-    e.configure_deblocking();
++    if (!s.vp8) {
++        e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MIN_QP : V4L2_CID_MPEG_VIDEO_H264_MIN_QP, s.min_qp);
++        e.control(s.hevc ? V4L2_CID_MPEG_VIDEO_HEVC_MAX_QP : V4L2_CID_MPEG_VIDEO_H264_MAX_QP, s.max_qp);
++        e.configure_deblocking();
++    }
+     bool capture_interval = false;
+     v4l2_fmtdesc desc{};
+     desc.type = CAPTURE;
+     while (!call(e.fd, VIDIOC_ENUM_FMT, &desc)) {
+-        if (desc.pixelformat == (s.hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264))
++        if (desc.pixelformat == codec)
+             capture_interval = desc.flags & V4L2_FMT_FLAG_ENC_CAP_FRAME_INTERVAL;
+         ++desc.index;
+     }
+@@ -738,7 +795,7 @@ Encoder::Encoder(const std::string &device, unsigned width, unsigned height, VAP
+     fmt.type = CAPTURE;
+     fmt.fmt.pix_mp.width = width;
+     fmt.fmt.pix_mp.height = height;
+-    fmt.fmt.pix_mp.pixelformat = s.hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264;
++    fmt.fmt.pix_mp.pixelformat = codec;
+     checked(e.fd, VIDIOC_S_FMT, &fmt, "encoder refresh CAPTURE format");
+     for (unsigned type : {OUTPUT, CAPTURE}) {
+         v4l2_requestbuffers req{};
+@@ -804,24 +861,25 @@ std::shared_ptr<EncodeTask> Encoder::encode(const EncodeSettings &s, const Encod
+     check(!e.failed, "encoder session failed; create a new context",
+           VA_STATUS_ERROR_ENCODING_ERROR);
+     validate(s, p, e.width, e.height);
+-    check(deblocking(p, s.hevc) == e.filter, "changing deblocking requires a new context",
++    check(s.vp8 || deblocking(p, s.hevc) == e.filter, "changing deblocking requires a new context",
+           VA_STATUS_ERROR_UNIMPLEMENTED);
+-    check((s.hevc
++    check((s.vp8 || (s.hevc
+                ? s.hevc_sequence.general_profile_idc ==
+                          e.settings.hevc_sequence.general_profile_idc &&
+                      s.hevc_sequence.general_level_idc ==
+                          e.settings.hevc_sequence.general_level_idc &&
+                      s.hevc_sequence.general_tier_flag == e.settings.hevc_sequence.general_tier_flag
+                : s.sequence.level_idc == e.settings.sequence.level_idc &&
+-                     p.params.pic_fields.bits.entropy_coding_mode_flag == e.entropy) &&
++                     p.params.pic_fields.bits.entropy_coding_mode_flag == e.entropy)) &&
+               s.fps_num == e.settings.fps_num && s.fps_den == e.settings.fps_den &&
+               s.bitrate == e.settings.bitrate && s.peak_bitrate == e.settings.peak_bitrate &&
+               s.min_qp == e.settings.min_qp && s.max_qp == e.settings.max_qp,
+           "changing encoder settings requires a new context", VA_STATUS_ERROR_UNIMPLEMENTED);
+     const bool idr =
++        s.vp8 ? (p.vp8_params.ref_flags.bits.force_kf || !p.vp8_params.pic_flags.bits.frame_type) :
+         s.hevc ? p.hevc_params.pic_fields.bits.idr_pic_flag : p.params.pic_fields.bits.idr_pic_flag;
+     const bool intra =
+-        s.hevc ? p.hevc_slices.front().slice_type == 2 : p.slices.front().slice_type % 5 == 2;
++        s.vp8 ? idr : s.hevc ? p.hevc_slices.front().slice_type == 2 : p.slices.front().slice_type % 5 == 2;
+     check(e.token || idr, "encoder must start with IDR", VA_STATUS_ERROR_INVALID_PARAMETER);
+     // Clients with multiple GOPs per IDR (including Sunshine) submit non-IDR
+     // I pictures / HEVC CRA. Iris only exposes FORCE_KEY_FRAME, which emits IDR.
+@@ -832,7 +890,11 @@ std::shared_ptr<EncodeTask> Encoder::encode(const EncodeSettings &s, const Encod
+     if (!intra) {
+         VASurfaceID reference;
+         bool valid;
+-        if (s.hevc) {
++        if (s.vp8) {
++            reference = p.vp8_params.ref_last_frame;
++            valid = !p.vp8_params.ref_flags.bits.no_ref_last &&
++                    p.vp8_params.ref_flags.bits.no_ref_gf && p.vp8_params.ref_flags.bits.no_ref_arf;
++        } else if (s.hevc) {
+             const auto &ref = p.hevc_slices.front().ref_pic_list0[0];
+             reference = ref.picture_id;
+             valid = !(ref.flags & (VA_PICTURE_HEVC_INVALID | VA_PICTURE_HEVC_LONG_TERM_REFERENCE));
+@@ -845,15 +907,15 @@ std::shared_ptr<EncodeTask> Encoder::encode(const EncodeSettings &s, const Encod
+               "encoder only supports the immediately preceding reference",
+               VA_STATUS_ERROR_UNIMPLEMENTED);
+     }
+-    check(s.hevc ? p.hevc_params.pic_fields.bits.reference_pic_flag
+-                 : p.params.pic_fields.bits.reference_pic_flag,
++    check(s.vp8 || (s.hevc ? p.hevc_params.pic_fields.bits.reference_pic_flag
++                 : p.params.pic_fields.bits.reference_pic_flag),
+           "non-reference encoding unsupported", VA_STATUS_ERROR_UNIMPLEMENTED);
+     auto memory = input->memory;
+     check(memory && memory->fourcc == e.fourcc && memory->width >= e.width &&
+               memory->height >= e.height,
+           "invalid encoder input surface", VA_STATUS_ERROR_INVALID_SURFACE);
+     check(!output.coded_mapped, "coded buffer is mapped", VA_STATUS_ERROR_SURFACE_BUSY);
+-    int qp = s.hevc ? int(p.hevc_params.pic_init_qp) + p.hevc_slices.front().slice_qp_delta
++    int qp = s.vp8 ? 1 : s.hevc ? int(p.hevc_params.pic_init_qp) + p.hevc_slices.front().slice_qp_delta
+                     : int(p.params.pic_init_qp) + p.slices.front().slice_qp_delta;
+     check(qp >= 1 && qp <= 51, "invalid encode picture QP", VA_STATUS_ERROR_INVALID_PARAMETER);
+     e.refresh();
+@@ -955,7 +1017,7 @@ std::shared_ptr<EncodeTask> Encoder::encode(const EncodeSettings &s, const Encod
+         output.coded = {};
+         checked(e.fd, VIDIOC_QBUF, &q.buffer, "encoder QBUF OUTPUT");
+         e.token = token;
+-        e.last_reference = p.reconstruction(s.hevc);
++        e.last_reference = p.reconstruction(s.hevc, s.vp8);
+         trace("encoder queued token=%llu depth=%zu", (unsigned long long)token, e.jobs.size());
+         return job->task;
+     } catch (const Error &error) {
+diff --git a/src/internal.hpp b/src/internal.hpp
+index 08b3689..39fcb5d 100644
+--- a/src/internal.hpp
++++ b/src/internal.hpp
+@@ -10,6 +10,7 @@
+ #include <va/va_dec_av1.h>
+ #include <va/va_enc_h264.h>
+ #include <va/va_enc_hevc.h>
++#include <va/va_enc_vp8.h>
+ #include <algorithm>
+ #include <array>
+ #include <chrono>
+@@ -260,22 +261,27 @@ class Decoder {
+ std::string find_device(bool &av1, bool &vp8);
+ std::string find_encoder_device();
+ bool encoder_supports_main10(const std::string &device);
++bool encoder_supports_vp8(const std::string &device);
+ struct EncodePicture {
+     VAEncPictureParameterBufferH264 params{};
+     VAEncPictureParameterBufferHEVC hevc_params{};
++    VAEncPictureParameterBufferVP8 vp8_params{};
+     bool has_params = false;
+     std::vector<VAEncSliceParameterBufferH264> slices;
+     std::vector<VAEncSliceParameterBufferHEVC> hevc_slices;
+-    VABufferID coded_buffer(bool hevc) const {
+-        return hevc ? hevc_params.coded_buf : params.coded_buf;
++    VABufferID coded_buffer(bool hevc, bool vp8 = false) const {
++        return vp8 ? vp8_params.coded_buf : hevc ? hevc_params.coded_buf : params.coded_buf;
+     }
+-    VASurfaceID reconstruction(bool hevc) const {
+-        return hevc ? hevc_params.decoded_curr_pic.picture_id : params.CurrPic.picture_id;
++    VASurfaceID reconstruction(bool hevc, bool vp8 = false) const {
++        return vp8 ? vp8_params.reconstructed_frame :
++               hevc ? hevc_params.decoded_curr_pic.picture_id : params.CurrPic.picture_id;
+     }
+ };
+ struct EncodeSettings {
+     VAEncSequenceParameterBufferH264 sequence{};
+     VAEncSequenceParameterBufferHEVC hevc_sequence{};
++    VAEncSequenceParameterBufferVP8 vp8_sequence{};
++    bool vp8 = false;
+     bool hevc = false;
+     bool main10 = false; // VA profile is HEVC Main10 (P010 input).
+     bool has_sequence = false;
+@@ -368,6 +374,7 @@ struct Driver {
+     std::string device;
+     bool av1 = false, vp8 = false;
+     std::string encoder_device;
++    bool encoder_vp8 = false;
+     bool encoder_main10 = false; // Iris accepts P010 input for HEVC encoding.
+     uint32_t next_id = 1;
+     std::map<uint32_t, Config> configs;

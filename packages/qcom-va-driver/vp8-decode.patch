@@ -1,0 +1,259 @@
+Subject: [PATCH] vaapi: add stateful VP8 decoding
+
+diff --git a/src/internal.hpp b/src/internal.hpp
+--- a/src/internal.hpp
++++ b/src/internal.hpp
+@@ -6,6 +6,7 @@
+ #include <va/va_drmcommon.h>
+ #include <va/va_dec_hevc.h>
+ #include <va/va_dec_vp9.h>
++#include <va/va_dec_vp8.h>
+ #include <va/va_dec_av1.h>
+ #include <va/va_enc_h264.h>
+ #include <va/va_enc_hevc.h>
+@@ -168,6 +169,19 @@
+ inline bool is_10bit(VAProfile p) {
+     return p == VAProfileHEVCMain10 || p == VAProfileVP9Profile2;
+ }
++inline bool is_vp8(VAProfile p) { return p == VAProfileVP8Version0_3; }
++struct Vp8Slice {
++    VASliceParameterBufferVP8 params{};
++    std::vector<uint8_t> bytes;
++};
++struct Vp8Picture {
++    VAPictureParameterBufferVP8 params{};
++    VAIQMatrixBufferVP8 iq{};
++    bool has_params = false, has_iq = false;
++    std::vector<VASliceParameterBufferVP8> pending_slices;
++    std::vector<Vp8Slice> slices;
++};
++std::vector<uint8_t> vp8_bitstream(const Vp8Picture &picture);
+ struct Vp9Slice {
+     VASliceParameterBufferVP9 params{};
+     std::vector<uint8_t> bytes;
+@@ -243,7 +257,7 @@
+     void finish();
+     void refresh();
+ };
+-std::string find_device(bool &av1);
++std::string find_device(bool &av1, bool &vp8);
+ std::string find_encoder_device();
+ bool encoder_supports_main10(const std::string &device);
+ struct EncodePicture {
+@@ -340,6 +354,7 @@
+     HevcPicture hevc_picture;
+     HevcState hevc;
+     Vp9Picture vp9_picture;
++    Vp8Picture vp8_picture;
+     Av1Picture av1_picture;
+     Av1State av1;
+ };
+@@ -351,7 +366,7 @@
+ struct Driver {
+     std::recursive_mutex mutex;
+     std::string device;
+-    bool av1 = false;
++    bool av1 = false, vp8 = false;
+     std::string encoder_device;
+     bool encoder_main10 = false; // Iris accepts P010 input for HEVC encoding.
+     uint32_t next_id = 1;
+diff --git a/src/decoder.cpp b/src/decoder.cpp
+--- a/src/decoder.cpp
++++ b/src/decoder.cpp
+@@ -60,7 +60,7 @@
+     }
+     return static_cast<uint8_t *>(mapping);
+ }
+-std::string find_device(bool &av1) {
++std::string find_device(bool &av1, bool &vp8) {
+     std::vector<std::string> paths;
+     if (const char *p = std::getenv("IRIS_VAAPI_DEVICE"))
+         paths.push_back(p);
+@@ -76,7 +76,7 @@
+         if (fd < 0)
+             continue;
+         v4l2_capability cap{};
+-        bool match = false, has_av1 = false;
++        bool match = false, has_av1 = false, has_vp8 = false;
+         if (!call(fd, VIDIOC_QUERYCAP, &cap) &&
+             !strcmp(reinterpret_cast<char *>(cap.driver), "iris_driver")) {
+             unsigned caps =
+@@ -89,6 +89,8 @@
+                         match = true;
+                     if (fmt.pixelformat == V4L2_PIX_FMT_AV1)
+                         has_av1 = true;
++                    if (fmt.pixelformat == V4L2_PIX_FMT_VP8)
++                        has_vp8 = true;
+                     ++fmt.index;
+                 }
+             }
+@@ -96,6 +98,7 @@
+         close(fd);
+         if (match) {
+             av1 = has_av1;
++            vp8 = has_vp8;
+             return path;
+         }
+     }
+@@ -118,6 +121,7 @@
+         fmt.fmt.pix_mp.width = width;
+         fmt.fmt.pix_mp.height = height;
+         fmt.fmt.pix_mp.pixelformat = is_av1(profile)    ? V4L2_PIX_FMT_AV1
++                                     : is_vp8(profile)  ? V4L2_PIX_FMT_VP8
+                                      : is_vp9(profile)  ? V4L2_PIX_FMT_VP9
+                                      : is_hevc(profile) ? V4L2_PIX_FMT_HEVC
+                                                         : V4L2_PIX_FMT_H264;
+diff --git a/src/backend.cpp b/src/backend.cpp
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -88,7 +88,7 @@
+     }
+ static bool supported(const Driver &d, VAProfile p) {
+     return p == VAProfileH264ConstrainedBaseline || p == VAProfileH264Main ||
+-           p == VAProfileH264High || is_hevc(p) || is_vp9(p) || (is_av1(p) && d.av1);
++           p == VAProfileH264High || is_hevc(p) || is_vp9(p) || (is_vp8(p) && d.vp8) || (is_av1(p) && d.av1);
+ }
+ static bool encode_supported(const Driver &d, VAProfile p, VAEntrypoint e) {
+     return !d.encoder_device.empty() && e == VAEntrypointEncSlice &&
+@@ -275,6 +275,7 @@
+     out[0] = VAProfileH264ConstrainedBaseline; out[1] = VAProfileH264Main;
+     out[2] = VAProfileH264High; out[3] = VAProfileHEVCMain; out[4] = VAProfileHEVCMain10;
+     out[5] = VAProfileVP9Profile0; out[6] = VAProfileVP9Profile2; *count = 7;
++    if (d.vp8) out[(*count)++] = VAProfileVP8Version0_3;
+     if (d.av1) out[(*count)++] = VAProfileAV1Profile0;
+     if (vpp_supported(VAProfileNone, VAEntrypointVideoProc)) out[(*count)++] = VAProfileNone;
+     return VA_STATUS_SUCCESS;)
+@@ -651,7 +652,8 @@
+                  type == VAEncPictureParameterBufferType || type == VAEncSliceParameterBufferType ||
+                  type == VAEncMiscParameterBufferType || type == VAEncCodedBufferType)
+               : (type == VAPictureParameterBufferType || type == VAIQMatrixBufferType ||
+-                 type == VASliceParameterBufferType || type == VASliceDataBufferType),
++                 type == VASliceParameterBufferType || type == VASliceDataBufferType ||
++                 (is_vp8(c->profile) && type == VAProbabilityBufferType)),
+           "unsupported buffer type", VA_STATUS_ERROR_UNSUPPORTED_BUFFERTYPE);
+     auto b = std::make_shared<Buffer>(); b->context_id = id; b->type = type; b->element_size = size;
+     b->elements = count; b->data.resize(size_t(size) * count);
+@@ -731,6 +733,7 @@
+     } if (!s->persistent_export) s->memory.reset();
+     s->status = VA_STATUS_SUCCESS; s->decoder = c->decoder; c->target = s; c->picture = Picture{};
+     c->hevc_picture = HevcPicture{}; c->vp9_picture = Vp9Picture{};
++    c->vp8_picture = Vp8Picture{};
+     c->av1_picture = Av1Picture{}; return VA_STATUS_SUCCESS;)
+ template <class P> static void render_buffer(P &p, const std::shared_ptr<Buffer> &b) {
+     using Parameter = typename std::decay_t<decltype(p.pending_slices)>::value_type;
+@@ -769,7 +772,8 @@
+             SliceType slice;
+             slice.params = s;
+             slice.bytes.assign(b->data.begin() + off, b->data.begin() + off + n);
+-            if (!std::is_same_v<P, Vp9Picture> && !std::is_same_v<P, Av1Picture> &&
++            if (!std::is_same_v<P, Vp8Picture> && !std::is_same_v<P, Vp9Picture> &&
++                !std::is_same_v<P, Av1Picture> &&
+                 slice.bytes.size() >= 4 && !slice.bytes[0] && !slice.bytes[1]) {
+                 unsigned prefix = slice.bytes[2] == 1                      ? 3
+                                   : !slice.bytes[2] && slice.bytes[3] == 1 ? 4
+@@ -845,7 +849,13 @@
+                 render_encode_buffer(c->encode_settings, c->encode_picture, *b);
+             } else if (is_av1(c->profile))
+                 render_buffer(c->av1_picture, b);
+-            else if (is_vp9(c->profile))
++            else if (is_vp8(c->profile)) {
++                if (b->type == VAProbabilityBufferType)
++                    check(b->element_size >= sizeof(VAProbabilityDataBufferVP8) && b->elements == 1,
++                          "invalid VP8 probability buffer", VA_STATUS_ERROR_INVALID_BUFFER);
++                else
++                    render_buffer(c->vp8_picture, b);
++            } else if (is_vp9(c->profile))
+                 render_buffer(c->vp9_picture, b);
+             else if (is_hevc(c->profile))
+                 render_buffer(c->hevc_picture, b);
+@@ -921,6 +931,9 @@
+             auto bytes = av1_bitstream(c->av1_picture, next_state, c->width, c->height);
+             c->decoder->submit(bytes, target);
+             c->av1 = std::move(next_state);
++        } else if (is_vp8(c->profile)) {
++            auto bytes = vp8_bitstream(c->vp8_picture);
++            c->decoder->submit(bytes, target);
+         } else if (is_vp9(c->profile)) {
+             auto bytes = vp9_bitstream(c->profile, c->vp9_picture);
+             c->decoder->submit(bytes, target);
+@@ -1209,13 +1222,13 @@
+     using namespace irisva;
+     try {
+         auto d = std::make_unique<Driver>();
+-        d->device = find_device(d->av1);
++        d->device = find_device(d->av1, d->vp8);
+         d->encoder_device = find_encoder_device();
+         d->encoder_main10 =
+             !d->encoder_device.empty() && encoder_supports_main10(d->encoder_device);
+         ctx->version_major = VA_MAJOR_VERSION;
+         ctx->version_minor = VA_MINOR_VERSION;
+-        ctx->max_profiles = 9;
++        ctx->max_profiles = 10;
+         ctx->max_entrypoints = 2;
+         ctx->max_attributes = 16;
+         // libva validates nonzero allocation bounds even when queries return no entries.
+diff --git a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -70,6 +70,7 @@
+   'src/msm.c',
+   'src/surface-copy.cpp',
+   'src/vp9.cpp',
++  'src/vp8.cpp',
+   'src/vpp.cpp',
+ )
+ headers = files('src/internal.hpp')
+diff --git a/src/vp8.cpp b/src/vp8.cpp
+new file mode 100644
+--- /dev/null
++++ b/src/vp8.cpp
+@@ -0,0 +1,49 @@
++// SPDX-License-Identifier: MIT
++#include "internal.hpp"
++
++namespace irisva {
++std::vector<uint8_t> vp8_bitstream(const Vp8Picture &picture) {
++    check(picture.has_params && picture.slices.size() == 1 &&
++              picture.pending_slices.empty(),
++          "VP8 requires one complete frame", VA_STATUS_ERROR_INVALID_BUFFER);
++    const auto &p = picture.params;
++    const auto &s = picture.slices.front();
++    const auto &bytes = s.bytes;
++    const auto &sp = s.params;
++    // VA supplies the control and token partitions without the uncompressed
++    // frame tag or keyframe header. Reconstruct these from VA parameters.
++    const unsigned count = sp.num_of_partitions;
++    check(count == 2 || count == 3 || count == 5 || count == 9,
++          "invalid VP8 partition count", VA_STATUS_ERROR_INVALID_BUFFER);
++    uint64_t first = uint64_t(sp.partition_size[0]) +
++                     (uint64_t(sp.macroblock_offset) + 7) / 8;
++    uint64_t total = first + 3 * (count - 2);
++    for (unsigned i = 1; i < count; ++i)
++        total += sp.partition_size[i];
++    check(first && first < (1u << 19) && total == bytes.size() &&
++              p.pic_fields.bits.version <= 3 &&
++              p.frame_width && p.frame_width <= 0x3fff &&
++              p.frame_height && p.frame_height <= 0x3fff,
++          "invalid VP8 partition sizes or dimensions", VA_STATUS_ERROR_INVALID_BUFFER);
++    for (unsigned i = 1; i + 1 < count; ++i) {
++        size_t off = size_t(first) + 3 * (i - 1);
++        unsigned n = unsigned(bytes[off]) | (unsigned(bytes[off + 1]) << 8) |
++                     (unsigned(bytes[off + 2]) << 16);
++        check(n == sp.partition_size[i], "VP8 token partition size mismatch",
++              VA_STATUS_ERROR_INVALID_BUFFER);
++    }
++    bool inter = p.pic_fields.bits.key_frame;
++    // VA has no show_frame field and requires a completed surface for every
++    // picture. Set show_frame without changing the compressed partitions.
++    unsigned tag = (unsigned(first) << 5) | 0x10 |
++                   (p.pic_fields.bits.version << 1) | unsigned(inter);
++    std::vector<uint8_t> out{uint8_t(tag), uint8_t(tag >> 8), uint8_t(tag >> 16)};
++    if (!inter) {
++        out.insert(out.end(), {0x9d, 0x01, 0x2a,
++                               uint8_t(p.frame_width), uint8_t(p.frame_width >> 8),
++                               uint8_t(p.frame_height), uint8_t(p.frame_height >> 8)});
++    }
++    out.insert(out.end(), bytes.begin(), bytes.end());
++    return out;
++}
++} // namespace irisva
