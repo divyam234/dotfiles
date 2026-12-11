@@ -1,0 +1,49 @@
+Subject: [PATCH] power: supply: bq28z610: stabilize Lemonades bypass status
+
+Live observations show 0 to -3 mA pack current while both MP2650 and
+TCPM remain online and the 80% charge limit inhibits charging. Add a
+narrow +/-5 mA status deadband only on Lemonades and only while its
+explicit USB input supplier reports online. Preserve raw current,
+full-charge detection, genuine discharge and charger control policy.
+
+Link the gauge to the TCPM supply using the existing binding, allowing
+external-power change notifications. Do not query MP2650 under the
+gauge lock: the charger already queries battery capacity under its own
+lock. TCPM's ONLINE getter does not acquire either lock.
+
+This addresses status reporting, not a demonstrated physical PD loss.
+
+---
+diff --git a/drivers/power/supply/bq27xxx_battery.c b/drivers/power/supply/bq27xxx_battery.c
+--- a/drivers/power/supply/bq27xxx_battery.c
++++ b/drivers/power/supply/bq27xxx_battery.c
+@@ -1901,6 +1901,18 @@
+ 	if (val_status) {
+ 		if (bq27xxx_battery_is_full(di, flags))
+ 			val_status->intval = POWER_SUPPLY_STATUS_FULL;
++		/*
++		 * Lemonades can power the system from USB while MP2650
++		 * battery charging is inhibited. The pack current then
++		 * fluctuates by a few mA around zero. Only suppress
++		 * these status transitions while the input is online;
++		 * keep the measured current and larger discharge intact.
++		 */
++		else if (di->chip == BQ28Z610 &&
++			 of_machine_is_compatible("oneplus,lemonades") &&
++			 curr >= -5000 && curr <= 5000 &&
++			 power_supply_am_i_supplied(di->bat) > 0)
++			val_status->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+ 		else if (curr > 0)
+ 			val_status->intval = POWER_SUPPLY_STATUS_CHARGING;
+ 		else if (curr < 0)
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+@@ -168,6 +168,7 @@
+ 		compatible = "ti,bq28z610";
+ 		reg = <0x55>;
+ 		monitored-battery = <&battery>;
++		power-supplies = <&pm8150b_typec>;
+ 	};
+ };
+ 

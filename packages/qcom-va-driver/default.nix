@@ -25,6 +25,7 @@ stdenv.mkDerivation {
 
   patches = [
     ./gen1-encoder.patch
+    ./encoder-rate-controls.patch
   ];
 
   strictDeps = true;

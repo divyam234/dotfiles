@@ -1,0 +1,48 @@
+Subject: [PATCH] media: iris: fix Gen1 10-bit capture state and stride
+
+The Gen1 source-change handler selects P010/QC10C but never publishes
+the decoded bit depth in fw_caps. Nura 7.3 validates capture formats
+against that state, rejecting P010 with EINVAL. Update the state before
+selecting the capture format.
+
+Restore the plane-constraint serialization hunk from the working 7.4
+10-bit backport so the firmware receives the requested 256-byte P010
+stride rather than the hardcoded NV12 constraints.
+
+---
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_command.c
+@@ -654,19 +654,9 @@
+ 	}
+ 	case HFI_PROPERTY_PARAM_UNCOMPRESSED_PLANE_ACTUAL_CONSTRAINTS_INFO: {
+ 		struct hfi_uncompressed_plane_actual_constraints_info *info = prop_data;
++		struct hfi_uncompressed_plane_actual_constraints_info *in = pdata;
+ 
+-		info->buffer_type = HFI_BUFFER_OUTPUT2;
+-		info->num_planes = 2;
+-		info->plane_format[0].stride_multiples = 128;
+-		info->plane_format[0].max_stride = 8192;
+-		info->plane_format[0].min_plane_buffer_height_multiple = 32;
+-		info->plane_format[0].buffer_alignment = 256;
+-		if (info->num_planes > 1) {
+-			info->plane_format[1].stride_multiples = 128;
+-			info->plane_format[1].max_stride = 8192;
+-			info->plane_format[1].min_plane_buffer_height_multiple = 16;
+-			info->plane_format[1].buffer_alignment = 256;
+-		}
++		*info = *in;
+ 
+ 		packet->shdr.hdr.size += sizeof(*info);
+ 		break;
+diff --git a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+--- a/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
++++ b/drivers/media/platform/qcom/iris/iris_hfi_gen1_response.c
+@@ -177,6 +177,7 @@
+ 
+ 	luma_depth = FIELD_GET(HFI_BIT_DEPTH_LUMA, event.bit_depth);
+ 	chroma_depth = FIELD_GET(HFI_BIT_DEPTH_CHROMA, event.bit_depth);
+ 	ten_bit = luma_depth == HFI_BIT_DEPTH_10 || chroma_depth == HFI_BIT_DEPTH_10;
++	inst->fw_caps[BIT_DEPTH].value = ten_bit ? BIT_DEPTH_10 : BIT_DEPTH_8;
+ 
+ 	pixmp_ip->width = event.width;

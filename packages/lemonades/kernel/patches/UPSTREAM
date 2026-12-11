@@ -47,3 +47,10 @@ qcom-va-driver-kernel-patches:
 # 0061 restores the Lemonades 7.4 SM8250-specific IOVA alignment workaround
 # from iris-vaapi/0034-iommu-iova-opt-in-max-alignment.patch, with regenerated
 # context for Nura 7.3. Default allocation behavior remains unchanged.
+
+# 0062 restores the omitted 7.4 Gen1 plane-constraint serializer hunk
+# and updates the Nura 7.3 BIT_DEPTH state before capture format validation.
+
+# 0063 stabilizes BQ28Z610 status within +/-5 mA only on Lemonades
+# while its TCPM USB supply is online; raw current and charge control
+# are unchanged. Actual intermittent PD loss has not been reproduced.
