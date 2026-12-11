@@ -19,9 +19,6 @@ in
   environment.sessionVariables.ALSA_CONFIG_UCM2 = ucmPath;
   systemd.user.services.wireplumber.environment.ALSA_CONFIG_UCM2 = ucmPath;
   services.pipewire.wireplumber.extraConfig."51-lemonades-audio" = {
-    # Keep the saved per-device volume when a Bluetooth transport reconnects.
-    "monitor.bluez.properties"."bluez5.enable-hw-volume" = false;
-
     "monitor.alsa.rules" = [
       {
         matches = [ { "node.name" = "~alsa_output.platform-sound.*"; } ];
