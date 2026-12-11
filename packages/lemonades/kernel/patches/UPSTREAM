@@ -54,3 +54,7 @@ qcom-va-driver-kernel-patches:
 # 0063 stabilizes BQ28Z610 status within +/-5 mA only on Lemonades
 # while its TCPM USB supply is online; raw current and charge control
 # are unchanged. Actual intermittent PD loss has not been reproduced.
+
+# 0064 restores the DPU frame completion and GPU devfreq counter fixes
+# from 7.4 Lemonades 0045 and 0057; GMU OPP changes are not included.
+# Browser tab-resume behavior requires runtime verification.

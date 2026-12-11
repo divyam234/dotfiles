@@ -62,3 +62,4 @@ nura-clean/0060-media-iris-recycle-decoder-buffers-for-non-display-pictures.patc
 nura-clean/0061-iommu-iova-opt-in-max-alignment.patch
 nura-clean/0062-media-iris-gen1-fix-10bit-capture-state-and-stride.patch
 nura-clean/0063-power-supply-bq28z610-stabilize-lemonades-bypass-status.patch
+nura-clean/0064-drm-msm-restore-frame-completion-and-devfreq-fixes.patch

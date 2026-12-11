@@ -21,6 +21,7 @@
           ./firmware.nix
           ./audio.nix
           ./charging.nix
+          ./power-profiles.nix
           ./modem.nix
         ];
         system.stateVersion = "26.05";

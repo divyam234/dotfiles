@@ -1,0 +1,156 @@
+Subject: [PATCH] drm/msm: restore frame completion ordering and devfreq guards
+
+Restore the DPU portions of Lemonades 7.4 patches 0045 and 0057,
+plus the GPU counter validation from 0057, against the Nura 7.3
+source. Publish pending frame state before kickoff, only complete a
+video frame after the flush is accepted, retain vblank IRQ registration
+on reset errors, and reject invalid devfreq samples.
+
+Do not restore the separate GMU OPP transition changes in this patch:
+they depend on the earlier GMU error-propagation rework and need their
+own review. These fixes are not proof of the browser tab-resume cause.
+
+---
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+@@ -338,14 +338,13 @@
+ 	struct dpu_hw_ctl *hw_ctl;
+ 	unsigned long lock_flags;
+ 	u32 flush_register = 0;
++	bool flush_done = false;
+ 
+ 	hw_ctl = phys_enc->hw_ctl;
+ 
+ 	DPU_ATRACE_BEGIN("vblank_irq");
+ 
+ 	dpu_encoder_vblank_callback(phys_enc->parent, phys_enc);
+-
+-	atomic_read(&phys_enc->pending_kickoff_cnt);
+ 
+ 	/*
+ 	 * only decrement the pending flush count if we've actually flushed
+@@ -357,14 +356,16 @@
+ 		flush_register = hw_ctl->ops.get_flush_register(hw_ctl);
+ 
+ 	if (!(flush_register & hw_ctl->ops.get_pending_flush(hw_ctl)))
+-		atomic_add_unless(&phys_enc->pending_kickoff_cnt, -1, 0);
++		flush_done = atomic_add_unless(&phys_enc->pending_kickoff_cnt, -1, 0);
+ 	spin_unlock_irqrestore(phys_enc->enc_spinlock, lock_flags);
+ 
+ 	/* Signal any waiting atomic commit thread */
+ 	wake_up_all(&phys_enc->pending_kickoff_wq);
+ 
+-	dpu_encoder_frame_done_callback(phys_enc->parent, phys_enc,
+-			DPU_ENCODER_FRAME_EVENT_DONE);
++	/* A delayed vblank may precede acceptance of the current flush. */
++	if (flush_done)
++		dpu_encoder_frame_done_callback(phys_enc->parent, phys_enc,
++				DPU_ENCODER_FRAME_EVENT_DONE);
+ 
+ 	DPU_ATRACE_END("vblank_irq");
+ }
+@@ -571,8 +572,8 @@
+ 		DPU_ERROR_VIDENC(phys_enc, "ctl %d reset failure: %d\n",
+ 				ctl->idx, rc);
+ 		msm_disp_snapshot_state(drm_enc->dev);
+-		dpu_core_irq_unregister_callback(phys_enc->dpu_kms,
+-				phys_enc->irq[INTR_IDX_VSYNC]);
++		/* Keep the reference-counted vblank callback for recovery. */
++		phys_enc->enable_state = DPU_ENC_ERR_NEEDS_HW_RESET;
+ 	}
+ }
+ 
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -1037,6 +1037,19 @@
+ 	return rc;
+ }
+ 
++static void dpu_crtc_begin_frame(struct drm_crtc *crtc)
++{
++	struct dpu_crtc *dpu_crtc = to_dpu_crtc(crtc);
++
++	/* Publish bookkeeping before a flush can generate a completion IRQ. */
++	reinit_completion(&dpu_crtc->frame_done_comp);
++	if (atomic_inc_return(&dpu_crtc->frame_pending) == 1)
++		DRM_DEBUG_ATOMIC("crtc%d first commit\n", crtc->base.id);
++	else
++		DRM_DEBUG_ATOMIC("crtc%d commit\n", crtc->base.id);
++	dpu_crtc->play_count++;
++}
++
+ static int dpu_crtc_kickoff_clone_mode(struct drm_crtc *crtc)
+ {
+ 	struct drm_encoder *encoder;
+@@ -1066,6 +1079,7 @@
+ 	 * Kickoff real time encoder last as it's the encoder that
+ 	 * will do the flush
+ 	 */
++	dpu_crtc_begin_frame(crtc);
+ 	dpu_encoder_kickoff(wb_encoder);
+ 	dpu_encoder_kickoff(rt_encoder);
+ 
+@@ -1083,7 +1097,6 @@
+ void dpu_crtc_commit_kickoff(struct drm_crtc *crtc)
+ {
+ 	struct drm_encoder *encoder;
+-	struct dpu_crtc *dpu_crtc = to_dpu_crtc(crtc);
+ 	struct dpu_kms *dpu_kms = _dpu_crtc_get_kms(crtc);
+ 	struct dpu_crtc_state *cstate = to_dpu_crtc_state(crtc->state);
+ 
+@@ -1119,22 +1132,13 @@
+ 
+ 		dpu_vbif_clear_errors(dpu_kms);
+ 
++		dpu_crtc_begin_frame(crtc);
+ 		drm_for_each_encoder_mask(encoder, crtc->dev,
+ 				crtc->state->encoder_mask) {
+ 			dpu_encoder_kickoff(encoder);
+ 			dpu_encoder_start_frame_done_timer(encoder);
+ 		}
+ 	}
+-
+-	if (atomic_inc_return(&dpu_crtc->frame_pending) == 1) {
+-		/* acquire bandwidth and other resources */
+-		DRM_DEBUG_ATOMIC("crtc%d first commit\n", crtc->base.id);
+-	} else
+-		DRM_DEBUG_ATOMIC("crtc%d commit\n", crtc->base.id);
+-
+-	dpu_crtc->play_count++;
+-
+-	reinit_completion(&dpu_crtc->frame_done_comp);
+ 
+ end:
+ 	DPU_ATRACE_END("crtc_commit");
+diff --git a/drivers/gpu/drm/msm/msm_gpu_devfreq.c b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -97,17 +97,20 @@
+ 	}
+ 
+ 	busy_cycles = gpu->funcs->gpu_busy(gpu, &sample_rate);
++	if (!sample_rate || busy_cycles < df->busy_cycles) {
++		/* Rebase after a hardware counter reset, not an unsigned wrap. */
++		df->busy_cycles = busy_cycles;
++		mutex_unlock(&df->lock);
++		status->busy_time = 0;
++		return -EAGAIN;
++	}
+ 	busy_time = busy_cycles - df->busy_cycles;
+ 	df->busy_cycles = busy_cycles;
+ 
+ 	mutex_unlock(&df->lock);
+ 
+-	busy_time *= USEC_PER_SEC;
+-	busy_time = div64_ul(busy_time, sample_rate);
+-	if (WARN_ON(busy_time > ~0LU))
+-		busy_time = ~0LU;
+-
+-	status->busy_time = busy_time;
++	busy_time = mul_u64_u64_div_u64(busy_time, USEC_PER_SEC, sample_rate);
++	status->busy_time = min_t(u64, busy_time, status->total_time);
+ 
+ 	return 0;
+ }
