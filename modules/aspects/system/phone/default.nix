@@ -3,7 +3,7 @@
   ...
 }:
 {
-  # Shared boot, console and root-image plumbing for the Qualcomm handsets.
+  # Shared platform settings for the Qualcomm handsets.
   #
   # The devices boot NixOS through U-Boot and extlinux, so /boot lives on the
   # root filesystem: no EFI partition and no Android GPT changes. The root
@@ -34,6 +34,12 @@
         };
         growPartition = false;
       };
+
+      hardware.bluetooth = {
+        enable = true;
+        powerOnBoot = true;
+      };
+      zramSwap.enable = true;
 
       fileSystems."/".autoResize = true;
 

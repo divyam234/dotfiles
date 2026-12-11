@@ -22,9 +22,9 @@ let
   }) series;
 
   # System-wide options shared with the other Qualcomm handsets.
-  nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
-  qualcommCommon = import ../../kernel/qualcomm.nix { inherit lib; };
-  buildPhoneLinux = import ../../kernel {
+  nixosCommon = import ../../../packages/kernel/nixos.nix { inherit lib; };
+  qualcommCommon = import ../../../packages/kernel/qualcomm.nix { inherit lib; };
+  buildPhoneLinux = import ../../../packages/kernel {
     inherit
       lib
       stdenv
@@ -37,13 +37,10 @@ let
   baseSettings = with lib.kernel; {
     # Base arm64 + console/earlycon/pstore config for lemonades-linux (ABL boot.img v2)
     ARM64 = yes;
-    BLK_DEV_INITRD = yes;
-    RD_GZIP = yes;
 
     # SimpleDRM / SimpleFB for early panel output before DSI/DP probes
     SYSFB = yes;
     SYSFB_SIMPLEFB = yes;
-    FRAMEBUFFER_CONSOLE = yes;
     FONTS = yes;
     FONT_8x16 = yes;
     FONT_TER16x32 = yes;
@@ -55,20 +52,15 @@ let
 
     # Diagnose intermittent CPU/GPU lockups and interrupt starvation.
     ARM64_PSEUDO_NMI = yes;
-    MAGIC_SYSRQ = yes;
     SOFTLOCKUP_DETECTOR = yes;
     HARDLOCKUP_DETECTOR = yes;
     IRQ_TIME_ACCOUNTING = yes;
     SOFTLOCKUP_DETECTOR_INTR_STORM = yes;
     PSTORE_FTRACE = yes;
-    WATCHDOG_SYSFS = yes;
     NETCONSOLE = yes;
     NETCONSOLE_DYNAMIC = yes;
 
-    # BTF is required by systemd BPF filesystem restrictions.
     DEBUG_INFO_NONE = no;
-    DEBUG_INFO_DWARF5 = yes;
-    DEBUG_INFO_BTF = yes;
     # Enable ARM64 ftrace trampolines for attaching BPF LSM programs.
     FUNCTION_TRACER = yes;
     DYNAMIC_FTRACE = yes;
@@ -99,12 +91,9 @@ let
     SCSI_UFS_CRYPTO = yes;
     QCOM_INLINE_CRYPTO_ENGINE = yes;
     RESET_QCOM_AOSS = yes;
-    REGULATOR_QCOM_SPMI = yes;
     DRM_MSM_DSI_7NM_PHY = yes;
-    USB_CONFIGFS_F_FS = yes;
 
     # SM8250 SoC core: clocks, pinctrl, RPMh, SPMI, interconnects
-    ARCH_QCOM = yes;
     QCOM_SOC = yes;
     THERMAL_OF = yes;
     ETHERNET = yes;
@@ -120,7 +109,6 @@ let
     QCOM_RPMHPD = yes;
     QCOM_COMMAND_DB = yes;
     REGULATOR_QCOM_RPMH = yes;
-    HWSPINLOCK_QCOM = yes;
     SPMI_MSM_PMIC_ARB = yes;
     PINCTRL_MSM = yes;
     PINCTRL_SM8250 = yes;
@@ -133,40 +121,27 @@ let
     QCOM_TZMEM_MODE_SHMBRIDGE = no;
     QCOM_PDR_HELPERS = yes;
 
-    # PON keys (power / volume down)
-
-    # Crash log retention across reboots (pstore / ramoops) + hardware watchdog
-
     # UFS storage + filesystems
-    SCSI = yes;
     BLK_DEV_SD = yes;
     SCSI_UFSHCD = yes;
     SCSI_UFSHCD_PLATFORM = yes;
     SCSI_UFS_QCOM = yes;
     PHY_QCOM_QMP = yes;
     PHY_QCOM_QMP_UFS = yes;
-    EXT4_FS = yes;
     F2FS_FS = yes;
     F2FS_FS_XATTR = yes;
     EROFS_FS = yes;
     EROFS_FS_ZIP = yes;
-    EFI_PARTITION = yes;
 
     # USB 3.0 + OTG Dual-Role + Type-C + DisplayPort Alt-Mode + USB Gadget (NCM + ACM)
     PHY_QCOM_USB_HS = yes;
     PHY_QCOM_QMP_PCIE = yes;
-    I2C_QCOM_GENI = yes;
-    I2C_CHARDEV = yes;
     TYPEC_DP_ALTMODE = yes;
     TYPEC_MUX_FSA4480 = yes;
     PHY_QCOM_QMP_COMBO = yes;
     PHY_QCOM_QMP_USB = yes;
-    USB = yes;
-    USB_XHCI_HCD = yes;
     USB_HID = yes;
     HID_GENERIC = yes;
-    HIDRAW = yes;
-    UHID = yes;
     HID_BATTERY_STRENGTH = yes;
     NEW_LEDS = yes;
     LEDS_CLASS = yes;
@@ -175,15 +150,8 @@ let
     HID_LOGITECH_DJ = yes;
     HID_LOGITECH_HIDPP = yes;
     USB_DWC3_DUAL_ROLE = yes;
-    USB_ROLE_SWITCH = yes;
-    TYPEC = yes;
-    TYPEC_TCPM = yes;
-    USB_GADGET = yes;
     USB_LIBCOMPOSITE = yes;
-    USB_CONFIGFS = yes;
-    USB_CONFIGFS_ECM = yes;
     USB_CONFIGFS_ECM_SUBSET = yes;
-    USB_CONFIGFS_ACM = yes;
     USB_ACM = yes;
     USB_SERIAL = yes;
     USB_SERIAL_CH341 = yes;
@@ -192,20 +160,15 @@ let
     CONFIGFS_FS = yes;
 
     # Display & Touch: full MSM DRM (DPU + DSI + DP + Adreno A650) + AMB655X + S3908
-    DRM_MSM_DPU = yes;
-    DRM_MSM_DSI = yes;
     DRM_MSM_DP = yes;
     DRM_PANEL_SAMSUNG_AMB655X = yes;
     TOUCHSCREEN_SYNAPTICS_S3908 = yes;
     DRM_AUX_HPD_BRIDGE = yes;
     DRM_DISPLAY_DP_AUX_CHARDEV = yes;
-    BACKLIGHT_CLASS_DEVICE = yes;
     BACKLIGHT_PWM = yes;
     REGULATOR_QCOM_REFGEN = yes;
 
     # Hardware video decode/encode (Qualcomm Iris VPU for SM8250, built-in since no /lib/modules)
-    MEDIA_SUPPORT = yes;
-    MEDIA_PLATFORM_SUPPORT = yes;
     MEDIA_PLATFORM_DRIVERS = yes;
     V4L_MEM2MEM_DRIVERS = yes;
     VIDEO_DEV = yes;
@@ -233,19 +196,10 @@ let
     ATH11K_PCI = yes;
     BT_BREDR = yes;
     BT_LE = yes;
-    BT_HIDP = yes;
-    BT_RFCOMM = yes;
-    BT_RFCOMM_TTY = yes;
     BT_HCIUART = yes;
     BT_HCIUART_SERDEV = yes;
-    BT_HCIUART_QCA = yes;
-    INPUT_EVDEV = yes;
-    INPUT_UINPUT = yes;
 
     # Audio stack (QDSP6 + SoundWire + WCD938x)
-    SOUND = yes;
-    SND = yes;
-    SND_SOC = yes;
     SND_SOC_QCOM_COMMON = yes;
     SND_SOC_QCOM_SDW = yes;
     SND_SOC_SM8250 = yes;
@@ -262,7 +216,6 @@ let
     SND_SOC_WCD938X_SDW = yes;
     CLK_GFM_LPASS_SM8250 = yes;
     SND_SOC_LPASS_MACRO_COMMON = yes;
-    SND_SOC_LPASS_VA_MACRO = yes;
     SND_SOC_LPASS_WSA_MACRO = yes;
     SND_SOC_QDSP6_COMMON = yes;
     SND_SOC_QDSP6_APM = yes;
@@ -273,23 +226,10 @@ let
 
     # Storage / compression / security
     BLK_DEV_DM = yes;
-    EXT4_FS_POSIX_ACL = yes;
-    EXT4_FS_SECURITY = yes;
     ZSTD_COMPRESS = yes;
     ZRAM_BACKEND_LZ4 = yes;
-    SECURITY_LANDLOCK = yes;
 
-    # Networking for Tailscale / VPN / Firewall (TUN + policy routing + nftables/iptables)
-    TUN = yes;
-    IP_ADVANCED_ROUTER = yes;
-    IP_MULTIPLE_TABLES = yes;
-    IPV6_MULTIPLE_TABLES = yes;
-    NETFILTER = yes;
-    NETFILTER_ADVANCED = yes;
-    NF_CONNTRACK = yes;
-    NF_NAT = yes;
-    NF_TABLES = yes;
-    NF_TABLES_INET = yes;
+    # Keep firewall helpers built in rather than using the shared module defaults.
     NF_TABLES_IPV4 = yes;
     NF_TABLES_IPV6 = yes;
     NFT_CT = yes;
@@ -341,8 +281,6 @@ let
     RMNET = yes;
 
     # Audio LPASS pinctrl + Macros + WSA881X SoundWire speakers + SM8250 sound card
-    SND_SOC_LPASS_RX_MACRO = yes;
-    SND_SOC_LPASS_TX_MACRO = yes;
     SND_SOC_WSA881X = yes;
     SND_SOC_TFA987X = yes;
     SND_SOC_DMIC = yes;
@@ -365,7 +303,6 @@ let
     # Nura 7.3 uses the C Binder driver and separate binderfs.
     ANDROID_BINDER_IPC = yes;
     ANDROID_BINDERFS = yes;
-    PSI = yes;
     VETH = yes;
     DMABUF_HEAPS = yes;
     DMABUF_HEAPS_SYSTEM = yes;
@@ -404,7 +341,6 @@ let
     BTRFS_FS_POSIX_ACL = yes;
     DM_THIN_PROVISIONING = yes;
     SQUASHFS_XZ = yes;
-    SQUASHFS_ZSTD = yes;
     SQUASHFS_LZ4 = yes;
     VHOST = yes;
     VHOST_NET = yes;
@@ -419,8 +355,6 @@ let
     # --- Local deltas below this line are not upstream ---
     # Obvious screen console: virtual terminals plus DRM fbdev emulation, so the
     # RAM image's shell and kernel log are visible on the panel without a UART.
-    VT = yes;
-    VT_CONSOLE = yes;
     DRM_FBDEV_EMULATION = yes;
   };
 

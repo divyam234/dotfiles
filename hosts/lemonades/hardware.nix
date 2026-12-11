@@ -6,7 +6,7 @@
 let
   # Monolithic SM8250 handset kernel: drivers are built in, so there is no
   # module tree and no initrd module discovery.
-  kernel = pkgs.callPackage ../../packages/lemonades/kernel { };
+  kernel = pkgs.callPackage ./kernel/build.nix { };
 in
 {
   boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
@@ -20,22 +20,19 @@ in
     "irqchip.gicv3_pseudo_nmi=0"
   ];
 
-  # Native NixOS root in the former Android userdata partition.
-  fileSystems."/" = {
-    device = "/dev/disk/by-label/NIXOS_LEMONADES";
-    fsType = "ext4";
+  hardware.graphics = {
+    enable = true;
+    extraPackages = [ pkgs.qcom-va-driver ];
   };
 
-  fileSystems."/mnt/drive" = {
-    device = "/dev/disk/by-uuid/ac2e4981-1234-40a9-80d0-f473eb1488ef";
-    fsType = "ext4";
-    options = [
-      "nofail"
-      "x-systemd.automount"
-      "x-gvfs-show"
-      "noatime"
-    ];
-  };
+  # The driver installs an msm alias for libva auto-detection.
+  environment.systemPackages = with pkgs; [
+    libva-utils
+    vulkan-tools
+    mesa-demos
+    nvtop
+    v4l-utils
+  ];
 
   # Hide stock Android/firmware partitions from desktop volume managers.
   # Match the internal UFS controller, not dynamically assigned sdX names.

@@ -2,9 +2,7 @@
 #
 # Both devices use the same upstream revision, defconfig and host tools, so
 # only the board data (patches, DTS, env, config fragment, commands) differs.
-# Device packages call:
-#
-#   (callPackage ../../uboot { }).mkUBoot { ... }
+# Board recipes in hosts/<name>/uboot/build.nix call this shared builder.
 #
 {
   bison,

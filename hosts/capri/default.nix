@@ -1,4 +1,4 @@
-{ den, lib, ... }:
+{ den, ... }:
 {
   den.aspects.capri = {
     includes = [
@@ -13,45 +13,18 @@
       den.aspects.teldrive-native
     ];
 
-    nixos =
-      { ... }:
-      {
-        imports = [
-          ./hardware.nix
-          ./image.nix
-          ./modem-nv.nix
-          ./screen-button.nix
-        ];
-        system.stateVersion = "26.05";
-        hardware.bluetooth = {
-          enable = true;
-          powerOnBoot = true;
-        };
-        services = {
-          pipewire = {
-            socketActivation = false;
-            wireplumber.extraConfig."10-headless-bluetooth" = {
-              "wireplumber.profiles".main."monitor.bluez.seat-monitoring" = "disabled";
-            };
-          };
-          teldrive = {
-            settings.http.address = lib.mkForce "0.0.0.0:8090";
-          };
-        };
-        systemd = {
-          user.services = {
-            wireplumber.wantedBy = [ "default.target" ];
-            pipewire-pulse.wantedBy = [ "default.target" ];
-          };
-          globalEnvironment.IETS_MAIN_STACK_MB = "2048";
-        };
-        users.users.bhunter.linger = true;
-        environment.variables.IETS_MAIN_STACK_MB = "2048";
-        zramSwap.enable = true;
-        virtualisation.quadlet.networks.svc.networkConfig = {
-          ipv6 = true;
-          subnets = [ "fd89:ca91::/64" ];
-        };
-      };
+    nixos = {
+      imports = [
+        ./hardware.nix
+        ./storage.nix
+        ./audio.nix
+        ./modem-nv.nix
+        ./screen-button.nix
+        ./services.nix
+      ];
+
+      system.stateVersion = "26.05";
+      users.users.bhunter.linger = true;
+    };
   };
 }

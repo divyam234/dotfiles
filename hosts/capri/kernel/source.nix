@@ -1,4 +1,4 @@
-# Both phones use the same unmodified upstream Linux revision.
+# Mainline Linux source pin for Capri.
 { fetchurl }:
 {
   version = "7.4-rc6";

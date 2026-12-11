@@ -110,8 +110,8 @@
       homelab = self.nixosConfigurations.homelab.config;
       ideapad = self.nixosConfigurations.ideapad.config;
       laptop = self.nixosConfigurations.laptop.config;
-      capriBoot = pkgs.callPackage ../packages/capri/uboot { };
-      lemonadesBoot = pkgs.callPackage ../packages/lemonades/uboot { };
+      capriBoot = pkgs.callPackage ../hosts/capri/uboot/build.nix { };
+      lemonadesBoot = pkgs.callPackage ../hosts/lemonades/uboot/build.nix { };
       home = laptop.home-manager.users.bhunter;
       contracts = {
         capri = import ../lib/checks/capri.nix { inherit capri lib; };

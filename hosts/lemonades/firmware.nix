@@ -10,7 +10,7 @@ let
   root = "/run/lemonades-firmware";
   # The generic SM8250 ZAP blob fails authentication on OnePlus devices.
   gpuFirmware = pkgs.runCommand "lemonades-gpu-firmware" { } ''
-    install -Dm644 ${../../packages/lemonades/firmware/a650_zap.mbn} \
+    install -Dm644 ${./firmware/a650_zap.mbn} \
       "$out/lib/firmware/qcom/sm8250/a650_zap.mbn"
   '';
   stage = ''
@@ -22,7 +22,7 @@ let
         androidboot.slot=a|androidboot.slot=b) slot="${"$"}{arg##*=}" ;;
       esac
     done
-    mkdir -p ${root}/qcom/sm8250/OnePlus/kebab ${root}/qcom/sm8250/slpi ${root}/qcom/sdx55m ${root}/qca ${root}/ath11k/QCA6390/hw2.0
+    mkdir -p ${root}/qcom/sm8250/OnePlus/kebab ${root}/qcom/sm8250/slpi ${root}/qca ${root}/ath11k/QCA6390/hw2.0
     for part in modem bluetooth dsp; do
       dev="/dev/disk/by-partlabel/''${part}_$slot"
       target="/run/lemonades-stock/$part"
@@ -57,7 +57,6 @@ let
     link_files ${root}/qcom/sm8250/OnePlus "$modem"/adsp.* "$modem"/cdsp.* "$modem"/adspr.jsn "$modem"/adspua.jsn "$modem"/cdspr.jsn
     link_files ${root}/qcom/sm8250/OnePlus/kebab "$modem"/venus.*
     link_files ${root}/qcom/sm8250/slpi "$modem"/slpi.* "$modem"/slpir.jsn "$modem"/slpius.jsn
-    link_files ${root}/qcom/sdx55m "$modem"/sdx55m/*.mbn "$modem"/sdx55m/*.elf "$modem"/sdx55m/*.jsn
     link_files ${root}/qca "$bluetooth"/htbtfw*.tlv "$bluetooth"/htnv*.bin
     test -f "$modem/qca6390/amss20.bin"
     ln -sfn "$modem/qca6390/amss20.bin" ${root}/ath11k/QCA6390/hw2.0/amss.bin
@@ -130,7 +129,6 @@ in
       "greetd.service"
       "NetworkManager.service"
       "bluetooth.service"
-      "lemonades-sdx55-modem.service"
     ];
     after = [ "systemd-udev-trigger.service" ];
     path = [

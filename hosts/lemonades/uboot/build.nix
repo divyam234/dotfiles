@@ -1,6 +1,7 @@
 { callPackage }:
 let
-  uboot = (callPackage ../../uboot { }).mkUBoot {
+  ubootTools = callPackage ../../../packages/uboot { };
+  uboot = ubootTools.mkUBoot {
     boardName = "lemonades";
     boardConfig = ./lemonades.config;
     boardEnvironment = ./default.env;
@@ -10,14 +11,14 @@ let
     usbSerial = false;
     extraPatches = [
       # Found while bringing up lemonades; kept per device.
-      ../patches/0001-lemonades-board.patch
-      ../patches/0002-lemonades-command-db.patch
-      ../patches/0003-pm8150-gpio.patch
-      ../patches/0004-spmi-gpio-reserved-ranges.patch
-      ../patches/0005-spmi-single-byte-count.patch
-      ../patches/0006-spmi-msm-write-opcode.patch
-      ../patches/0007-button-keyboard-press-release.patch
-      ../patches/0008-lemonades-low-ddr-relocation.patch
+      ./patches/0001-lemonades-board.patch
+      ./patches/0002-lemonades-command-db.patch
+      ./patches/0003-pm8150-gpio.patch
+      ./patches/0004-spmi-gpio-reserved-ranges.patch
+      ./patches/0005-spmi-single-byte-count.patch
+      ./patches/0006-spmi-msm-write-opcode.patch
+      ./patches/0007-button-keyboard-press-release.patch
+      ./patches/0008-lemonades-low-ddr-relocation.patch
     ];
     preConfigure = ''
       cp ${./lemonades-board.c} arch/arm/mach-snapdragon/lemonades-board.c
@@ -32,7 +33,7 @@ let
     ];
   };
 
-  bootImage = (callPackage ../../uboot { }).mkBootImage {
+  bootImage = ubootTools.mkBootImage {
     name = "lemonades-uboot-boot-image";
     inherit uboot;
     requiredOptions = [

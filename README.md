@@ -17,7 +17,7 @@ All six hosts integrate Home Manager for `bhunter`.
 
 The workstations share a Niri desktop with Noctalia, selected GNOME apps, Ghostty, and development tools. Display layouts are declared per host: `laptop` disables its internal panel and configures two 1080p/75 Hz HDMI outputs; `ideapad` configures its internal panel and one HDMI output at 1080p/60 Hz.
 
-Both phones run native NixOS with device-specific kernels and a [shared Qualcomm U-Boot implementation](packages/uboot/). Capri is configured as a headless server; Lemonades uses the Phosh mobile desktop. See their [Capri](packages/capri/) and [Lemonades](packages/lemonades/) device packages and host configurations for hardware and firmware requirements.
+Both phones run native NixOS with device-specific kernels and a [shared Qualcomm U-Boot implementation](packages/uboot/). Capri is configured as a headless server; Lemonades uses the Phosh mobile desktop. See the [Capri](hosts/capri/) and [Lemonades](hosts/lemonades/) host directories for their hardware and firmware configuration.
 
 ## Working with the configuration
 

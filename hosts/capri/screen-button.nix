@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  screenButton = pkgs.callPackage ../../packages/capri/screen-button { };
+  screenButton = pkgs.callPackage ./screen-button/build.nix { };
 in
 {
   environment.systemPackages = [ screenButton ];

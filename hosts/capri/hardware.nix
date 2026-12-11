@@ -4,7 +4,7 @@
   ...
 }:
 let
-  kernel = pkgs.callPackage ../../packages/capri/kernel { };
+  kernel = pkgs.callPackage ./kernel/build.nix { };
 in
 {
   boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
@@ -16,13 +16,6 @@ in
     extraFirmwarePaths = [ "novatek/capri-djn-nt36525b.bin" ];
     # EXT support adds ext2, but Capri only has built-in EXT4_FS=y.
     availableKernelModules.ext2 = lib.mkForce false;
-  };
-
-  # The native NixOS root lives in the former Android userdata partition
-  # (eMMC mmcblk0p77). U-Boot does not boot from the removable microSD.
-  fileSystems."/" = {
-    device = "/dev/disk/by-label/NIXOS_EMMC";
-    fsType = "ext4";
   };
 
   # Compiled from the Power-specific DT source, not an Android vendor DTBO.

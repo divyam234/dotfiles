@@ -5,8 +5,8 @@
 }:
 let
   nvDir = "/run/capri-rmtfs/by-partlabel";
-  wifi = import ../../packages/capri/wifi-tools.nix { inherit pkgs; };
-  firmware = pkgs.callPackage ../../packages/capri/firmware { };
+  wifi = import ./modem/wifi-tools.nix { inherit pkgs; };
+  firmware = pkgs.callPackage ./firmware/build.nix { };
   startModem = pkgs.writeShellApplication {
     name = "capri-start-wifi-modem";
     runtimeInputs = [

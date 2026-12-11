@@ -10,12 +10,12 @@
   ...
 }@args:
 let
-  source = import ../../kernel/source.nix { inherit fetchurl; };
+  source = import ./source.nix { inherit fetchurl; };
 
   # System-wide options shared with the other Qualcomm handsets.
-  nixosCommon = import ../../kernel/nixos.nix { inherit lib; };
-  qualcommCommon = import ../../kernel/qualcomm.nix { inherit lib; };
-  buildPhoneLinux = import ../../kernel {
+  nixosCommon = import ../../../packages/kernel/nixos.nix { inherit lib; };
+  qualcommCommon = import ../../../packages/kernel/qualcomm.nix { inherit lib; };
+  buildPhoneLinux = import ../../../packages/kernel {
     inherit
       lib
       stdenv
@@ -35,7 +35,6 @@ let
     BATTERY_QCOM_QG = yes;
     DRM_MSM_DSI_14NM_PHY = yes;
     DRM_PANEL_MOTOROLA_CAPRI_DJN = yes;
-    BACKLIGHT_CLASS_DEVICE = yes;
     TOUCHSCREEN_NOVATEK_CAPRI = yes;
 
     # Root storage and its clocks, regulators, interconnect and IOMMU.
@@ -49,7 +48,6 @@ let
     PINCTRL_SM6115 = yes;
     MFD_QCOM_RPM = yes;
     REGULATOR_QCOM_SMD_RPM = yes;
-    REGULATOR_QCOM_SPMI = yes;
     QCOM_OCMEM = yes;
     QCOM_CLK_RPM = yes;
     QCOM_CLK_SMD_RPM = yes;
@@ -57,18 +55,8 @@ let
     SM_DISPCC_6115 = yes;
     SM_GPUCC_6115 = yes;
     INTERCONNECT_QCOM_SM6115 = yes;
-    ARM_SMMU = yes;
     ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT = no;
-    QCOM_IOMMU = yes;
-    QCOM_SMP2P = yes;
     QCOM_RPMPD = yes;
-    QCOM_GENI_SE = yes;
-    HWSPINLOCK_QCOM = yes;
-    QCOM_APCS_IPC = yes;
-    QCOM_IPCC = yes;
-    QCOM_PDC = yes;
-    QCOM_BAM_DMA = yes;
-    QCOM_TSENS = yes;
     POWER_RESET_MSM = yes;
     SYSCON_REBOOT_MODE = yes;
 
@@ -88,110 +76,54 @@ let
     SND_SOC_AW882XX_CAPRI = yes;
 
     # Explicit baseline formerly inherited from the pinned device defconfig.
-    SYSVIPC = yes;
-    POSIX_MQUEUE = yes;
     NO_HZ_IDLE = yes;
     HIGH_RES_TIMERS = yes;
-    CGROUPS = yes;
-    MEMCG = yes;
-    CGROUP_SCHED = yes;
-    CGROUP_PIDS = yes;
-    CGROUP_FREEZER = yes;
-    CPUSETS = yes;
-    CGROUP_BPF = yes;
-    NAMESPACES = yes;
-    USER_NS = yes;
     CC_OPTIMIZE_FOR_SIZE = yes;
     EXPERT = yes;
     PM_DEBUG = yes;
-    CPU_IDLE = yes;
     CPU_IDLE_GOV_TEO = yes;
-    ARM_PSCI_CPUIDLE = yes;
-    CPU_FREQ = yes;
-    CPUFREQ_DT = yes;
-    ARM_QCOM_CPUFREQ_HW = yes;
     MODULE_COMPRESS = yes;
     MODULE_COMPRESS_ZSTD = yes;
     MODULE_DECOMPRESS = yes;
     PARTITION_ADVANCED = yes;
-    NET = yes;
-    PACKET = yes;
-    UNIX = yes;
-    BT_RFCOMM = yes;
-    BT_RFCOMM_TTY = yes;
     BT_BNEP = yes;
-    BT_HIDP = yes;
     BT_HCIUART = module;
-    BT_HCIUART_QCA = yes;
     UEVENT_HELPER = yes;
     FW_LOADER_COMPRESS = yes;
     FW_LOADER_COMPRESS_ZSTD = yes;
     QCOM_QSEECOM = yes;
     ZRAM_BACKEND_ZSTD = yes;
     CHIPONE_FP = yes;
-    NETDEVICES = yes;
     ATH10K_DEBUG = yes;
     ATH10K_DEBUGFS = yes;
     INPUT_JOYDEV = yes;
-    KEYBOARD_GPIO = yes;
     INPUT_JOYSTICK = yes;
     JOYSTICK_XPAD = yes;
-    INPUT_TOUCHSCREEN = yes;
-    INPUT_MISC = yes;
     NULL_TTY = yes;
-    SERIAL_DEV_BUS = yes;
-    HW_RANDOM = yes;
     HW_RANDOM_QCOM = yes;
-    I2C_CHARDEV = yes;
     I2C_QCOM_CCI = yes;
-    SPI = yes;
     SPI_SPIDEV = yes;
-    DEVFREQ_THERMAL = yes;
-    WATCHDOG = yes;
-    WATCHDOG_SYSFS = yes;
-    MFD_QCOM_PM8008 = yes;
-    REGULATOR_QCOM_PM8008 = yes;
-    MEDIA_SUPPORT = yes;
     MEDIA_SUPPORT_FILTER = yes;
     MEDIA_CAMERA_SUPPORT = yes;
-    MEDIA_PLATFORM_SUPPORT = yes;
     V4L_PLATFORM_DRIVERS = yes;
     VIDEO_QCOM_CAMSS = module;
     VIDEO_S5KGM1ST = module;
     VIDEO_S5K4H7 = module;
     VIDEO_DW9719 = module;
     SND_SOC_WCD937X_SDW = yes;
-    SND_SOC_LPASS_VA_MACRO = yes;
-    SND_SOC_LPASS_RX_MACRO = yes;
-    SND_SOC_LPASS_TX_MACRO = yes;
-    HIDRAW = yes;
-    UHID = yes;
-    USB_CONFIGFS_F_FS = yes;
-    RTC_CLASS = yes;
-    DMADEVICES = yes;
     UDMABUF = yes;
     SM_LPASSCC_6115 = yes;
-    HWSPINLOCK = yes;
-    MAILBOX = yes;
     QCOM_ICC_BWMON = yes;
-    PM_DEVFREQ = yes;
-    DEVFREQ_GOV_SIMPLE_ONDEMAND = yes;
     TEE = yes;
     TEE_QSEECOM = module;
-    EXT4_FS_POSIX_ACL = yes;
-    EXT4_FS_SECURITY = yes;
-    TMPFS_POSIX_ACL = yes;
     NLS_ASCII = yes;
     SECURITY_NETWORK = yes;
     SECURITY_PATH = yes;
     CRYPTO_XTS = yes;
     PRINTK_TIME = yes;
-    DEBUG_INFO_DWARF5 = yes;
     DEBUG_INFO_COMPRESSED_ZLIB = yes;
-    DEBUG_INFO_BTF = yes;
     DEBUG_INFO_REDUCED = no;
     DEBUG_INFO_SPLIT = no;
-    MAGIC_SYSRQ = yes;
     COREDUMP = yes;
 
     # Other SoC clocks are not needed on SM4250.
@@ -574,7 +506,7 @@ let
     kernelPatches = [
       {
         name = "capri-hardware";
-        patch = ./0001-capri-hardware.patch;
+        patch = ./patches/0001-capri-hardware.patch;
       }
     ]
     ++ (args.kernelPatches or [ ]);

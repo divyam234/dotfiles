@@ -620,4 +620,24 @@ with lib.kernel;
   PSTORE_CONSOLE = yes;
   PSTORE_PMSG = yes;
   PSTORE_RAM = yes;
+
+  # Console diagnostics and BPF type information.
+  MAGIC_SYSRQ = yes;
+  WATCHDOG_SYSFS = yes;
+  DEBUG_INFO_DWARF5 = yes;
+  DEBUG_INFO_BTF = yes;
+
+  # Userspace interfaces used by both handsets.
+  USB_CONFIGFS_F_FS = yes;
+  I2C_CHARDEV = yes;
+  HIDRAW = yes;
+  UHID = yes;
+  MEDIA_SUPPORT = yes;
+  MEDIA_PLATFORM_SUPPORT = yes;
+  BT_HIDP = yes;
+  BT_RFCOMM = yes;
+  BT_RFCOMM_TTY = yes;
+  BT_HCIUART_QCA = yes;
+  EXT4_FS_POSIX_ACL = yes;
+  EXT4_FS_SECURITY = yes;
 }
