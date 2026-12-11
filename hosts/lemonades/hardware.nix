@@ -9,7 +9,6 @@ let
   kernel = pkgs.callPackage ../../packages/lemonades/kernel { };
 in
 {
-  imports = [ ./stability.nix ];
   boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
 
   # The panel is the only console, so put the kernel log on the virtual
