@@ -33,6 +33,10 @@ let
   };
 in
 {
+  # Report actual MP2650 bypass rather than tiny signed gauge currents.
+  services.upower.package = pkgs.upower.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./upower-bypass-status.patch ];
+  });
   environment.systemPackages = [ control ];
   systemd.services.lemonades-charge-limit = {
     description = "Restore MP2650 battery charging limits";
