@@ -82,31 +82,33 @@ in
   '';
 
   systemd = {
-    services.lemonades-trace-setup = {
-      description = "Initialize bounded Lemonades diagnostic trace buffers";
-      wantedBy = [ "multi-user.target" ];
-      unitConfig.RequiresMountsFor = "/sys/kernel/tracing";
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = traceSetup;
-        TimeoutStartSec = 15;
+    services = {
+      lemonades-trace-setup = {
+        description = "Initialize bounded Lemonades diagnostic trace buffers";
+        wantedBy = [ "multi-user.target" ];
+        unitConfig.RequiresMountsFor = "/sys/kernel/tracing";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = traceSetup;
+          TimeoutStartSec = 15;
+        };
       };
-    };
 
-    services."lemonades-gpu-dump@" = {
-      description = "Capture Lemonades GPU device coredump %i";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${gpuDump} %i";
-        LogsDirectory = "lemonades-gpu";
-        LogsDirectoryMode = "0700";
-        UMask = "0077";
-        TimeoutStartSec = 20;
-        TimeoutStopSec = 3;
+      "lemonades-gpu-dump@" = {
+        description = "Capture Lemonades GPU device coredump %i";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${gpuDump} %i";
+          LogsDirectory = "lemonades-gpu";
+          LogsDirectoryMode = "0700";
+          UMask = "0077";
+          TimeoutStartSec = 20;
+          TimeoutStopSec = 3;
+        };
       };
-    };
 
+    };
     tmpfiles.rules = [
       "d /var/log/lemonades-gpu 0700 root root 7d"
     ];

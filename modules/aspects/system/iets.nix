@@ -4,9 +4,7 @@
     nixos =
       { pkgs, ... }:
       {
-        nix.package = pkgs.callPackage (pkgs.iets.src + "/nix/classic.nix") {
-          inherit (pkgs) iets nix;
-        };
+        nix.package = pkgs.iets-classic;
         environment.systemPackages = [ pkgs.iets ];
       };
 
