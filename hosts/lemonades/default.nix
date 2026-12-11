@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.lemonades = {
+  den.aspects.lemonades = { host, ... }: {
     includes = [
       den.aspects.base
       den.aspects.home-manager-policy
@@ -10,9 +10,17 @@
       den.aspects.oci-base
       den.aspects.container-network
       den.aspects.rclone-webdav
+      den.aspects.caddy
+      den.aspects.cloudflare-dns
     ];
 
-    nixos = {
+    caddyRoutes.media = {
+      host = "media.${host.domain}";
+      access = "tailnet";
+      upstreams = [ "host.containers.internal:${toString host.rcloneWebdav.port}" ];
+    };
+
+    nixos = { containers, ... }: {
       imports = [
         ./hardware.nix
         ./storage.nix
@@ -25,6 +33,22 @@
       system.stateVersion = "26.05";
       zramSwap.algorithm = "lz4";
       users.users.bhunter.linger = true;
+
+      networking.nftables.tables.container-ingress = {
+        family = "inet";
+        content = ''
+          chain forward {
+            type filter hook forward priority -10; policy accept;
+            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } drop
+            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 drop
+          }
+
+          chain input {
+            type filter hook input priority -10; policy accept;
+            iifname != { "lo", "br-${containers.networkName}" } tcp dport ${toString host.rcloneWebdav.port} drop
+          }
+        '';
+      };
     };
   };
 }
