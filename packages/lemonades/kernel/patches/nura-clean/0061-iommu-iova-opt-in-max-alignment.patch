@@ -1,0 +1,144 @@
+Subject: [PATCH] iommu: restrict large IOVA alignment workaround to SM8250 Iris
+
+Restore the Lemonades 7.4 opt-in IOVA alignment workaround against Nura
+7.3. Limit large allocations for the SM8250 video codec to a 2 MiB
+alignment (or the minimum required for the allocator's range cache).
+Preserve natural size alignment for other DMA devices, direct allocator
+users and cacheable allocations. Do not mutate shared domain policy.
+
+The original patch's changes are retained; regenerate normal context
+hunks against the pinned 7.3 source for reliable patch application.
+
+---
+diff --git a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
+index 68ee57800..8a252fe11 100644
+--- a/drivers/iommu/dma-iommu.c
++++ b/drivers/iommu/dma-iommu.c
+@@ -27,6 +27,7 @@
+ #include <linux/mutex.h>
+ #include <linux/msi.h>
+ #include <linux/of_iommu.h>
++#include <linux/of.h>
+ #include <linux/pci.h>
+ #include <linux/pci-p2pdma.h>
+ #include <linux/scatterlist.h>
+@@ -798,7 +799,13 @@ static dma_addr_t iommu_dma_alloc_iova(struct iommu_domain *domain,
+ 		dev_notice(dev, "Using %d-bit DMA addresses\n", bits_per(dma_limit));
+ 	}
+ 
+-	iova = alloc_iova_fast(iovad, iova_len, dma_limit >> shift, true);
++	/* SM8250 Iris has a limited firmware IOVA aperture and large scratch buffers. */
++	if (shift <= 9 + PAGE_SHIFT &&
++	    of_device_is_compatible(dev->of_node, "qcom,sm8250-venus"))
++		iova = alloc_iova_fast_limit(iovad, iova_len, dma_limit >> shift,
++					    true, 9 + PAGE_SHIFT - shift);
++	else
++		iova = alloc_iova_fast(iovad, iova_len, dma_limit >> shift, true);
+ done:
+ 	return (dma_addr_t)iova << shift;
+ }
+diff --git a/drivers/iommu/iova.c b/drivers/iommu/iova.c
+index b710e5ad3..33e5c1cd5 100644
+--- a/drivers/iommu/iova.c
++++ b/drivers/iommu/iova.c
+@@ -163,7 +163,7 @@ iova_insert_rbtree(struct rb_root *root, struct iova *iova,
+ 
+ static int __alloc_and_insert_iova_range(struct iova_domain *iovad,
+ 		unsigned long size, unsigned long limit_pfn,
+-			struct iova *new, bool size_aligned)
++			struct iova *new, bool size_aligned, unsigned int max_shift)
+ {
+ 	struct rb_node *curr, *prev;
+ 	struct iova *curr_iova;
+@@ -173,7 +173,7 @@ static int __alloc_and_insert_iova_range(struct iova_domain *iovad,
+ 	unsigned long high_pfn = limit_pfn, low_pfn = iovad->start_pfn;
+ 
+ 	if (size_aligned)
+-		align_mask <<= fls_long(size - 1);
++		align_mask <<= min_t(unsigned int, fls_long(size - 1), max_shift);
+ 
+ 	/* Walk the tree backwards */
+ 	spin_lock_irqsave(&iovad->iova_rbtree_lock, flags);
+@@ -248,10 +248,9 @@ static void free_iova_mem(struct iova *iova)
+  * flag is set then the allocated address iova->pfn_lo will be naturally
+  * aligned on roundup_power_of_two(size).
+  */
+-struct iova *
+-alloc_iova(struct iova_domain *iovad, unsigned long size,
+-	unsigned long limit_pfn,
+-	bool size_aligned)
++static struct iova *
++alloc_iova_aligned(struct iova_domain *iovad, unsigned long size,
++	unsigned long limit_pfn, bool size_aligned, unsigned int max_shift)
+ {
+ 	struct iova *new_iova;
+ 	int ret;
+@@ -261,7 +260,7 @@ alloc_iova(struct iova_domain *iovad, unsigned long size,
+ 		return NULL;
+ 
+ 	ret = __alloc_and_insert_iova_range(iovad, size, limit_pfn + 1,
+-			new_iova, size_aligned);
++			new_iova, size_aligned, max_shift);
+ 
+ 	if (ret) {
+ 		free_iova_mem(new_iova);
+@@ -270,6 +269,11 @@ alloc_iova(struct iova_domain *iovad, unsigned long size,
+ 
+ 	return new_iova;
+ }
++struct iova *alloc_iova(struct iova_domain *iovad, unsigned long size,
++			unsigned long limit_pfn, bool size_aligned)
++{
++	return alloc_iova_aligned(iovad, size, limit_pfn, size_aligned, BITS_PER_LONG - 1);
++}
+ EXPORT_SYMBOL_GPL(alloc_iova);
+ 
+ static struct iova *
+@@ -374,8 +378,8 @@ EXPORT_SYMBOL_GPL(free_iova);
+  * fails too and the flush_rcache flag is set then the rcache will be flushed.
+ */
+ unsigned long
+-alloc_iova_fast(struct iova_domain *iovad, unsigned long size,
+-		unsigned long limit_pfn, bool flush_rcache)
++alloc_iova_fast_limit(struct iova_domain *iovad, unsigned long size,
++		unsigned long limit_pfn, bool flush_rcache, unsigned int max_shift)
+ {
+ 	unsigned long iova_pfn;
+ 	struct iova *new_iova;
+@@ -394,7 +398,8 @@ alloc_iova_fast(struct iova_domain *iovad, unsigned long size,
+ 		return iova_pfn;
+ 
+ retry:
+-	new_iova = alloc_iova(iovad, size, limit_pfn, true);
++	new_iova = alloc_iova_aligned(iovad, size, limit_pfn, true,
++				     max_t(unsigned int, max_shift, IOVA_RANGE_CACHE_MAX_SIZE - 1));
+ 	if (!new_iova) {
+ 		unsigned int cpu;
+ 
+@@ -411,6 +416,13 @@ alloc_iova_fast(struct iova_domain *iovad, unsigned long size,
+ 
+ 	return new_iova->pfn_lo;
+ }
++EXPORT_SYMBOL_GPL(alloc_iova_fast_limit);
++
++unsigned long alloc_iova_fast(struct iova_domain *iovad, unsigned long size,
++			      unsigned long limit_pfn, bool flush_rcache)
++{
++	return alloc_iova_fast_limit(iovad, size, limit_pfn, flush_rcache, BITS_PER_LONG - 1);
++}
+ EXPORT_SYMBOL_GPL(alloc_iova_fast);
+ 
+ /**
+diff --git a/include/linux/iova.h b/include/linux/iova.h
+index d2c4fd923..e55b281b6 100644
+--- a/include/linux/iova.h
++++ b/include/linux/iova.h
+@@ -95,6 +95,8 @@ void free_iova_fast(struct iova_domain *iovad, unsigned long pfn,
+ 		    unsigned long size);
+ unsigned long alloc_iova_fast(struct iova_domain *iovad, unsigned long size,
+ 			      unsigned long limit_pfn, bool flush_rcache);
++unsigned long alloc_iova_fast_limit(struct iova_domain *iovad, unsigned long size,
++			      unsigned long limit_pfn, bool flush_rcache, unsigned int max_shift);
+ struct iova *reserve_iova(struct iova_domain *iovad, unsigned long pfn_lo,
+ 	unsigned long pfn_hi);
+ void init_iova_domain(struct iova_domain *iovad, unsigned long granule,

@@ -48,3 +48,15 @@ nura-clean/0046-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
 nura-clean/0047-media-iris-encode-the-requested-size-not-the-aligned.patch
 nura-clean/0048-usb-typec-tcpm-add-an-optional-power-role-swap-callb.patch
 nura-clean/0049-drm-msm-dpu-bind-primary-planes-to-crtcs.patch
+nura-clean/0050-media-iris-support-decode-order-output-on-HFI-gen2.patch
+nura-clean/0051-media-iris-support-decoder-display-delay-controls-on-HFI-gen1.patch
+nura-clean/0052-media-iris-fix-SM8250-VP9-session-and-buffer-handling.patch
+nura-clean/0053-media-iris-preserve-timestamps-on-error-buffers.patch
+nura-clean/0054-typec-complete-mux-before-hpd.patch
+nura-clean/0055-typec-displayport-defer-probe-until-host.patch
+nura-clean/0056-clk-qcom-dispcc-sm8250-avoid-spurious-pll1-retuning.patch
+nura-clean/0057-arm64-dts-qcom-lemonades-restore-pd-sink-profiles.patch
+nura-clean/0058-media-iris-allow-larger-capture-buffer-pools-on-HFI-gen2.patch
+nura-clean/0059-media-iris-add-deblocking-filter-controls-for-HFI-gen2.patch
+nura-clean/0060-media-iris-recycle-decoder-buffers-for-non-display-pictures.patch
+nura-clean/0061-iommu-iova-opt-in-max-alignment.patch

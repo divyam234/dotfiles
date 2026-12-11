@@ -15,7 +15,8 @@ nura-oneplus-display-usbc:
   directory: kernel-patches
   patches: 0088-0094, 0097-0098, 0077-0078, 0161, 0146-0147, 0162-0163, 0226
   already-present: 0148
-  not-carried: 0227, 0229 (require additional backport review)
+  additionally-ported: 0227, 0229 (adapted to Nura 7.3; see 0051-0052)
+  decode-order-dependency: Xilin Wu HFI Gen2 control mappings (0050; adapted from previous 7.4 port of Nura 0228)
 
 # Local exceptions: Kebab-derived Lemonades board, stock firmware paths,
 # MACs, DSP startup handling and MP2650 charge-limit driver. Preserve the
@@ -26,3 +27,23 @@ lineageos-board-reference:
   file: arch/arm64/boot/dts/vendor/oplus/lemonades/kona-mtp.dtsi
   wiring: MP2650 I2C5 0x5c, BQ28Z610 I2C16 0x55
 # Do not carry the 7.4 experimental CPU/RCU/RPMh/GMU patch stack.
+
+# Restored targeted fixes from the prior Lemonades 7.4 stack:
+# 0049 primary-plane routing; 0053 Iris timestamps; 0054-0055 Type-C
+# mux/HPD ordering and deferred host-role probe; 0056 SM8250 MDP PLL rate.
+# Keep MP2650 charging policy; do not import Instantnoodlep's PM8150B
+# charging policy or board-specific external VBUS sequence.
+# 0057 restores the old Lemonades-only 5 V/3 A and 9 V/3 A PD sink PDOs
+# and 18 W operating requirement. Stock adaptive PD9V-to-5V policy is not
+# ported; the shared OnePlus DTS and MP2650 charging policy remain unchanged.
+
+qcom-va-driver-kernel-patches:
+  repository: https://github.com/radxa-pkg/qcom-va-driver
+  revision: 38b59e5ed90dc64520ac550f05f6230e48d9f441
+  directory: patches
+  mapping: 0001 -> 0050 (context adapted, additions identical); 0002 -> 0058; 0003 -> 0059; 0004 -> 0053; 0005 -> 0060
+  note: all five patches carried once; 0058-0060 imported verbatim
+
+# 0061 restores the Lemonades 7.4 SM8250-specific IOVA alignment workaround
+# from iris-vaapi/0034-iommu-iova-opt-in-max-alignment.patch, with regenerated
+# context for Nura 7.3. Default allocation behavior remains unchanged.
