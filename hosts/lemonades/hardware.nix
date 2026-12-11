@@ -41,6 +41,8 @@ in
   # Match the internal UFS controller, not dynamically assigned sdX names.
   services.udev.extraRules = ''
     SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", KERNELS=="1d84000.ufshc", ENV{PARTNAME}!="userdata", ENV{UDISKS_IGNORE}="1"
+    # Sample GPU load more frequently for responsive dynamic scaling.
+    ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="3d00000.gpu", ATTR{polling_interval}="20"
   '';
 
   # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.
