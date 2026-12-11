@@ -47,3 +47,4 @@ nura-clean/0045-drm-msm-dpu-Match-setup_dither-cleanup-to-the-way-it.patch
 nura-clean/0046-drm-msm-dpu-on-SM8250-pair-DSC-blocks-only-with-the-.patch
 nura-clean/0047-media-iris-encode-the-requested-size-not-the-aligned.patch
 nura-clean/0048-usb-typec-tcpm-add-an-optional-power-role-swap-callb.patch
+nura-clean/0049-drm-msm-dpu-bind-primary-planes-to-crtcs.patch
