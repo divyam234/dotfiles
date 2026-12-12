@@ -70,11 +70,11 @@
     },
     "den": {
       "locked": {
-        "lastModified": 1796967191,
-        "narHash": "sha256-H4BaikmDCUF7RIGjeP88sNuxS3vepFL3RQc3ush2th8=",
+        "lastModified": 1797034645,
+        "narHash": "sha256-FBbSyovfK502dhMopVKuovVvBzrIdXjMExUtYCHjHN4=",
         "owner": "denful",
         "repo": "den",
-        "rev": "77802391d488bf01bf36b1710ac7f62fc180e476",
+        "rev": "4b2873aea8d4fa141875275ebb718f1d9bfc9db7",
         "type": "github"
       },
       "original": {
@@ -235,11 +235,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796790674,
-        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
+        "lastModified": 1797038586,
+        "narHash": "sha256-BAeblF1vhRSieACIPO/f7nRQf3Sg+SjUnzUfTohkbkg=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
+        "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
         "type": "github"
       },
       "original": {
@@ -337,11 +337,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796974206,
-        "narHash": "sha256-H8mumK6sApuwnxpWnYKconsJBy9KTLcOt89DKDUO4zs=",
+        "lastModified": 1797076551,
+        "narHash": "sha256-y0pA/9itNSlZrKaAAYkTK2MNAhIKUsPvVThEE6Tg7jY=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "64bf307e94c26f5fd24c23acabfbd303861841ae",
+        "rev": "66fd43b89c1bcd4f5d9882a9227cc58cccc62429",
         "type": "github"
       },
       "original": {
@@ -532,11 +532,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796639804,
-        "narHash": "sha256-2MjwK2mRKg7a7RRu61FNTu9wSzuJU9YNZxfoIGnGdnk=",
+        "lastModified": 1797076194,
+        "narHash": "sha256-jXaOj6uf4Pqe3KL/lwcsiU613auCPRFX8t/Rf2xPco4=",
         "owner": "tgdrive",
         "repo": "teldrive",
-        "rev": "eb84a7763855452da991f77aa50593880b366244",
+        "rev": "49b58a66829fd987433ce75fb72fa471612b8278",
         "type": "github"
       },
       "original": {
