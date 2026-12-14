@@ -1,11 +1,6 @@
 { den, ... }:
 {
   den.schema.host = { lib, ... }: {
-    options.postgres.replicationPeerHost = lib.mkOption {
-      type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9.-]*");
-      default = null;
-      description = "Fully qualified MagicDNS hostname of the permitted PostgreSQL standby.";
-    };
     options.postgres.primaryHost = lib.mkOption {
       type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9.-]*");
       default = null;
@@ -13,7 +8,7 @@
     };
   };
 
-  den.aspects.postgres = { host, ... }: {
+  den.aspects.postgres = _: {
     nixosSecrets = [
       "postgres/user"
       "postgres/password"
@@ -37,14 +32,12 @@
         '';
       in
       {
-        # Preserve the existing primary authentication rules, with a dedicated
-        # replication-only allowance for the configured peer.
+        # Tailscale masquerades forwarded connections to the svc bridge gateway.
         environment.etc."postgresql/primary-hba.conf".text = ''
           local all all trust
-          host replication replicator ${host.postgres.replicationPeerHost} scram-sha-256
+          host replication replicator 10.89.0.1/32 scram-sha-256
           host replication replicator all reject
           host all replicator all reject
-          host all all ${host.postgres.replicationPeerHost} reject
           host all all 127.0.0.1/32 trust
           host all all ::1/128 trust
           local replication all trust

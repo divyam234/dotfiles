@@ -75,10 +75,9 @@ assert builtins.elem "max_slot_wal_keep_size=2GB" primary.containerConfig.exec;
 assert builtins.elem "hba_file=/etc/postgresql/primary-hba.conf" primary.containerConfig.exec;
 assert builtins.elem "${primaryHba.source}:/etc/postgresql/primary-hba.conf:ro"
   primary.containerConfig.volumes;
-assert lib.hasInfix "host replication replicator lemonades.tail69fe7a.ts.net scram-sha-256"
-  primaryHba.text;
+assert lib.hasInfix "host replication replicator 10.89.0.1/32 scram-sha-256" primaryHba.text;
 assert lib.hasInfix "host replication replicator all reject" primaryHba.text;
-assert lib.hasInfix "host all all lemonades.tail69fe7a.ts.net reject" primaryHba.text;
+assert lib.hasInfix "host all replicator all reject" primaryHba.text;
 assert lib.hasInfix "host all all all scram-sha-256" primaryHba.text;
 assert replica.containerConfig.image == primary.containerConfig.image;
 assert replica.containerConfig.publishPorts == [ "127.0.0.1:5432:5432" ];
