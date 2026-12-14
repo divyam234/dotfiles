@@ -6,6 +6,11 @@
       default = null;
       description = "MagicDNS hostname of the upstream PostgreSQL primary.";
     };
+    options.postgres.proxyHost = lib.mkOption {
+      type = lib.types.str;
+      default = "netcup";
+      description = "PostgreSQL proxy hostname for native clients.";
+    };
   };
 
   den.aspects.postgres = _: {

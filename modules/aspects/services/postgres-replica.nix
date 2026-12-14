@@ -76,7 +76,7 @@
           containerConfig = {
             image = "ghcr.io/tgdrive/postgres:18";
             networkAliases = [ "postgres-replica" ];
-            publishPorts = [ "127.0.0.1:5432:5432" ];
+            publishPorts = [ "5432:5432" ];
             environments = {
               PGDATA = "/var/lib/postgresql/18/docker";
               POSTGRES_PRIMARY_HOST = host.postgres.primaryHost;

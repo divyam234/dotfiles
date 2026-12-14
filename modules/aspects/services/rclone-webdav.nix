@@ -57,7 +57,7 @@
       let
         cfg = host.rcloneWebdav;
         rcloneEnv = "${config.xdg.configHome}/rclone/rclone-webdav.env";
-        endpoint = "netcup:6432/postgres?schema=rclone&init_schema=false";
+        endpoint = "${host.postgres.proxyHost}:6432/postgres?schema=rclone&init_schema=false";
       in
       {
         imports = [ inputs.nix-pkgs.homeManagerModules.rclone ];

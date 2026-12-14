@@ -12,6 +12,7 @@
       den.aspects.rclone-webdav
       den.aspects.teldrive-native
       den.aspects.postgres-replica
+      den.aspects.pgdog-replica
       den.aspects.caddy
       den.aspects.cloudflare-dns
     ];
@@ -36,13 +37,20 @@
       zramSwap.algorithm = "lz4";
       users.users.bhunter.linger = true;
 
+      systemd.services.teldrive = {
+        after = [ "pgdog.service" ];
+        wants = [ "pgdog.service" ];
+      };
+
       networking.nftables.tables.container-ingress = {
         family = "inet";
         content = ''
           chain forward {
             type filter hook forward priority -10; policy accept;
-            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } drop
-            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 drop
+
+            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } accept
+            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 accept
+            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat drop
           }
 
           chain input {

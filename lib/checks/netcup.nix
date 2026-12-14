@@ -80,7 +80,7 @@ assert lib.hasInfix "host replication replicator all reject" primaryHba.text;
 assert lib.hasInfix "host all replicator all reject" primaryHba.text;
 assert lib.hasInfix "host all all all scram-sha-256" primaryHba.text;
 assert replica.containerConfig.image == primary.containerConfig.image;
-assert replica.containerConfig.publishPorts == [ "127.0.0.1:5432:5432" ];
+assert replica.containerConfig.publishPorts == [ "5432:5432" ];
 assert replica.containerConfig.environments.POSTGRES_PRIMARY_HOST == hostName;
 assert builtins.elem "/var/lib/oci-services/postgres:/var/lib/postgresql"
   replica.containerConfig.volumes;
@@ -88,7 +88,20 @@ assert replica.secretEnvironment ? POSTGRES_REPLICATION_PASSWORD;
 assert lemonades.sops.secrets ? "postgres/replication_password";
 assert !(lemonades.systemd.services ? postgres-provision);
 assert !(lemonades.virtualisation.quadlet.containers ? postgres);
-assert lib.hasInfix "@netcup:6432/postgres" lemonades.sops.templates."teldrive.env".content;
+assert lib.hasInfix "@lemonades:6432/postgres" lemonades.sops.templates."teldrive.env".content;
+assert lib.hasInfix "@lemonades:6432/postgres?schema=rclone&init_schema=false"
+  lemonades.home-manager.users.${userName}.sops.templates."rclone-webdav.env".content;
+assert lemonades.home-manager.extraSpecialArgs.postgresProxyHost == "lemonades";
+assert builtins.elem "pgdog.service" lemonades.systemd.services.teldrive.after;
+assert
+  lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.publishPorts == [ "6432:6432" ];
+assert lib.hasInfix
+  ''iifname != "tailscale0" oifname "br-svc" ct status dnat tcp dport { 80, 443 } accept''
+  lemonades.networking.nftables.tables.container-ingress.content;
+assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat udp dport 443 accept''
+  lemonades.networking.nftables.tables.container-ingress.content;
+assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat drop''
+  lemonades.networking.nftables.tables.container-ingress.content;
 assert lib.hasInfix ''iifname "eth0" ct status dnat tcp dport { 80, 443 } accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat udp dport 443 accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat drop'' containerIngress;

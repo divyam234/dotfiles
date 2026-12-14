@@ -1,6 +1,6 @@
 { den, inputs, ... }:
 {
-  den.aspects.teldrive-native = {
+  den.aspects.teldrive-native = { host, ... }: {
     nixosSecrets = [
       "postgres/user"
       "postgres/password"
@@ -25,7 +25,7 @@
             path = "/run/secrets/teldrive.env";
             mode = "0400";
             content = ''
-              TELDRIVE_DATABASE_URL=postgres://${secrets.postgres.user}:${secrets.postgres.password}@netcup:6432/postgres
+              TELDRIVE_DATABASE_URL=postgres://${secrets.postgres.user}:${secrets.postgres.password}@${host.postgres.proxyHost}:6432/postgres
               TELDRIVE_SECURITY_SIGNING_KEY=${secrets.teldrive.signing_key}
               TELDRIVE_SECURITY_DATA_KEY=${secrets.teldrive.data_key}
               TELDRIVE_ENCRYPTION_ACTIVE_KEY_VERSION=1

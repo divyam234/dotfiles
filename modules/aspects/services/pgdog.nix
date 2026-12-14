@@ -1,4 +1,47 @@
 { den, ... }:
+let
+  mkPgdog =
+    {
+      pkgs,
+      databases,
+      general ? { },
+      unitConfig,
+    }:
+    let
+      toml = pkgs.formats.toml { };
+      pgdogConfigFile = toml.generate "pgdog.toml" {
+        general = {
+          host = "0.0.0.0";
+          port = 6432;
+          default_pool_size = 100;
+          pooler_mode = "transaction";
+          passthrough_auth = "enabled_plain";
+          pub_sub_channel_size = 4096;
+        }
+        // general;
+        inherit databases;
+      };
+    in
+    {
+      containerConfig = {
+        image = "ghcr.io/pgdogdev/pgdog";
+        networkAliases = [ "pgdog" ];
+        publishPorts = [ "6432:6432" ];
+        volumes = [ "${pgdogConfigFile}:/pgdog/pgdog.toml:ro" ];
+      };
+      inherit unitConfig;
+      serviceConfig = {
+        MemoryMax = "512M";
+        CPUQuota = "100%";
+      };
+    };
+  database = host: role: {
+    name = "postgres";
+    inherit host role;
+    port = 5432;
+    database_name = "postgres";
+  };
+in
 {
   den.aspects.pgdog =
     { host, ... }:
@@ -42,53 +85,48 @@
       ];
 
       nixos =
-        {
-          config,
-          containers,
-          pkgs,
-          ...
-        }:
+        { config, pkgs, ... }:
         let
-          quadlet = config.virtualisation.quadlet;
-          toml = pkgs.formats.toml { };
-          pgdogConfig = {
-            general = {
-              host = "0.0.0.0";
-              port = 6432;
-              default_pool_size = 100;
-              pooler_mode = "transaction";
-              passthrough_auth = "enabled_plain";
-              pub_sub_channel_size = 4096;
-            };
-            databases = [
-              {
-                name = "postgres";
-                host = "postgres";
-                port = 5432;
-                database_name = "postgres";
-                role = "primary";
-              }
-            ];
-          };
-          pgdogConfigFile = toml.generate "pgdog.toml" pgdogConfig;
+          postgres = config.virtualisation.quadlet.containers.postgres.ref;
         in
         {
-          virtualisation.quadlet.containers.pgdog = {
-            containerConfig = {
-              image = "ghcr.io/pgdogdev/pgdog";
-              networkAliases = [ "pgdog" ];
-              publishPorts = [ "6432:6432" ];
-              volumes = [ "${pgdogConfigFile}:/pgdog/pgdog.toml:ro" ];
-            };
+          virtualisation.quadlet.containers.pgdog = mkPgdog {
+            inherit pkgs;
+            databases = [ (database "postgres" "primary") ];
             unitConfig = {
-              After = [ quadlet.containers.postgres.ref ];
-              Requires = [ quadlet.containers.postgres.ref ];
-            };
-            serviceConfig = {
-              MemoryMax = "512M";
-              CPUQuota = "100%";
+              After = [ postgres ];
+              Requires = [ postgres ];
             };
           };
         };
     };
+
+  den.aspects.pgdog-replica = { host, ... }: {
+    nixos =
+      { config, pkgs, ... }:
+      let
+        dependencies = [
+          config.virtualisation.quadlet.containers.postgres-replica.ref
+          "tailscale-autoconnect.service"
+        ];
+      in
+      {
+        virtualisation.quadlet.containers.pgdog = mkPgdog {
+          inherit pkgs;
+          databases = [
+            (database host.postgres.primaryHost "primary")
+            (database "postgres-replica" "replica")
+          ];
+          general = {
+            default_pool_size = 20;
+            read_write_strategy = "conservative";
+            read_write_split = "include_primary_if_replica_banned";
+          };
+          unitConfig = {
+            After = dependencies;
+            Wants = dependencies;
+          };
+        };
+      };
+  };
 }
