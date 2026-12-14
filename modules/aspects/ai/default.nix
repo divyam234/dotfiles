@@ -198,6 +198,27 @@
             slow = "chatgpt/${models.openaiStrong}:high";
             plan = "@slow";
           };
+          modelPreset = "codex";
+          modelPresets = {
+            chatgpt = {
+              modelRoles = {
+                default = "chatgpt/${models.openaiStrong}:medium";
+                smol = "chatgpt/${models.openaiStrong}:low";
+                slow = "chatgpt/${models.openaiStrong}:high";
+                plan = "chatgpt/${models.openaiStrong}:high";
+              };
+              defaultThinkingLevel = "medium";
+            };
+            codex = {
+              modelRoles = {
+                default = "openai-codex/${models.openaiStrong}:medium";
+                smol = "openai-codex/${models.openaiFast}:low";
+                slow = "openai-codex/${models.openaiStrong}:high";
+                plan = "openai-codex/${models.openaiStrong}:high";
+              };
+              defaultThinkingLevel = "medium";
+            };
+          };
           defaultThinkingLevel = "medium";
           hideThinkingBlock = false;
           statusLine.compactThinkingLevel = false;
