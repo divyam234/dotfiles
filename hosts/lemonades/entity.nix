@@ -1,6 +1,7 @@
 _: {
   den.hosts.aarch64-linux.lemonades = {
     rcloneWebdav.cacheDir = "/mnt/drive/rclone";
+    rcloneWebdav.teldriveApiHost = "http://127.0.0.1:8090";
 
     # Niri uses the external monitor for the docked desktop.
     outputs = [

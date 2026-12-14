@@ -6,6 +6,11 @@ let
     builtins.readFile netcup.environment.etc."cloudflare-dns/manifest.json".source
   );
   domain = dnsManifest.zone;
+  browseHost = "browse.${domain}";
+  browseSite = lib.findFirst (site: lib.hasInfix "\n${browseHost} {\n" "\n${site}") "" (
+    lib.splitString "\n  }\n}\n" caddyfile
+  );
+  camofox = netcup.virtualisation.quadlet.containers.camofox-browser.containerConfig;
   userName = builtins.head (builtins.attrNames netcup.home-manager.users);
   userHome = netcup.home-manager.users.${userName};
   containerIngress = netcup.networking.nftables.tables.container-ingress.content;
@@ -62,14 +67,27 @@ assert netcup.virtualisation.quadlet.containers.postgres.containerConfig.publish
 assert lib.hasInfix ''iifname "eth0" ct status dnat tcp dport { 80, 443 } accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat udp dport 443 accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat drop'' containerIngress;
-assert
-  netcup.virtualisation.quadlet.containers.camofox-browser.containerConfig.image
-  == "ghcr.io/tgdrive/camofox-browser:latest";
-assert
-  netcup.virtualisation.quadlet.containers.camofox-browser.containerConfig.publishPorts
-  == [ "9377:9377" ];
+assert camofox.image == "ghcr.io/tgdrive/camofox-browser:latest";
+assert camofox.publishPorts == [ "9377:9377" ];
+assert !(camofox.environments ? CAMOFOX_VNC_SOCKET);
+assert camofox.environments.MCP_CAMOUFOX_DESKTOP_HOME == "/state/desktop";
+assert camofox.environments.CAMOFOX_NOVNC_PORT == "6080";
+assert camofox.volumes == [ "/var/lib/oci-services/camofox:/state" ];
 assert builtins.elem 9377 netcup.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
 assert builtins.elem 9377 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
+assert lib.hasInfix ''{http.request.header.Origin} != "https://${browseHost}"'' browseSite;
+assert lib.hasInfix "respond @badWebSocket 403" browseSite;
+assert lib.hasInfix "redir / /vnc.html?autoconnect=true 302" browseSite;
+assert lib.hasInfix "reverse_proxy camofox-browser:6080" browseSite;
+assert
+  builtins.filter (record: record.name == browseHost) dnsManifest.records == [
+    {
+      name = browseHost;
+      proxied = false;
+      target = "tailscale-ipv4";
+      type = "A";
+    }
+  ];
 assert lib.hasInfix "git.${domain}" caddyfile;
 assert lib.hasInfix "reverse_proxy host.containers.internal:18473" caddyfile;
 assert builtins.elem 18473 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
