@@ -47,8 +47,6 @@ in
       caddyRoutes.description = "Caddy virtual host routes emitted by service aspects.";
       homeSecrets.description = "Secret contract paths required by Home Manager aspects.";
       nixosSecrets.description = "Secret contract paths required by NixOS aspects.";
-      postgresDatabases.description = "PostgreSQL databases to create for service aspects.";
-      postgresSchemas.description = "PostgreSQL schemas to create in the shared database for service aspects.";
     };
 
     schema = {

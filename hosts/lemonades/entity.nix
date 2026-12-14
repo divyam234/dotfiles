@@ -1,5 +1,6 @@
 _: {
   den.hosts.aarch64-linux.lemonades = {
+    postgres.primaryHost = "netcup";
     rcloneWebdav.cacheDir = "/mnt/drive/rclone";
     rcloneWebdav.teldriveApiHost = "http://127.0.0.1:8090";
 

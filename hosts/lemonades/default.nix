@@ -11,6 +11,7 @@
       den.aspects.container-network
       den.aspects.rclone-webdav
       den.aspects.teldrive-native
+      den.aspects.postgres-replica
       den.aspects.caddy
       den.aspects.cloudflare-dns
     ];

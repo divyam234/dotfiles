@@ -8,7 +8,6 @@
       "gproxy/master_key"
     ];
 
-    postgresSchemas.gproxy = { };
     caddyRoutes = {
       gproxy = {
         host = "gproxy.${host.domain}";

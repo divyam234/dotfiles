@@ -1,4 +1,8 @@
-{ lib, netcup }:
+{
+  lemonades,
+  lib,
+  netcup,
+}:
 let
   hostName = netcup.networking.hostName;
   caddyfile = netcup.environment.etc."caddy/Caddyfile".text;
@@ -14,6 +18,9 @@ let
   userName = builtins.head (builtins.attrNames netcup.home-manager.users);
   userHome = netcup.home-manager.users.${userName};
   containerIngress = netcup.networking.nftables.tables.container-ingress.content;
+  primary = netcup.virtualisation.quadlet.containers.postgres;
+  replica = lemonades.virtualisation.quadlet.containers.postgres-replica;
+  primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
 in
 assert builtins.hasAttr userName netcup.home-manager.users;
 assert builtins.hasAttr hostName netcup.services.restic.backups;
@@ -63,7 +70,26 @@ assert !(lib.hasInfix "HTTPPROXY_LISTENING_ADDRESS=" netcup.sops.templates."glue
 assert
   netcup.virtualisation.quadlet.containers.gluetun.containerConfig.environments.FIREWALL_INPUT_PORTS
   == "3128";
-assert netcup.virtualisation.quadlet.containers.postgres.containerConfig.publishPorts == [ ];
+assert primary.containerConfig.publishPorts == [ "5432:5432" ];
+assert builtins.elem "max_slot_wal_keep_size=2GB" primary.containerConfig.exec;
+assert builtins.elem "hba_file=/etc/postgresql/primary-hba.conf" primary.containerConfig.exec;
+assert builtins.elem "${primaryHba.source}:/etc/postgresql/primary-hba.conf:ro"
+  primary.containerConfig.volumes;
+assert lib.hasInfix "host replication replicator lemonades.tail69fe7a.ts.net scram-sha-256"
+  primaryHba.text;
+assert lib.hasInfix "host replication replicator all reject" primaryHba.text;
+assert lib.hasInfix "host all all lemonades.tail69fe7a.ts.net reject" primaryHba.text;
+assert lib.hasInfix "host all all all scram-sha-256" primaryHba.text;
+assert replica.containerConfig.image == primary.containerConfig.image;
+assert replica.containerConfig.publishPorts == [ "127.0.0.1:5432:5432" ];
+assert replica.containerConfig.environments.POSTGRES_PRIMARY_HOST == hostName;
+assert builtins.elem "/var/lib/oci-services/postgres:/var/lib/postgresql"
+  replica.containerConfig.volumes;
+assert replica.secretEnvironment ? POSTGRES_REPLICATION_PASSWORD;
+assert lemonades.sops.secrets ? "postgres/replication_password";
+assert !(lemonades.systemd.services ? postgres-provision);
+assert !(lemonades.virtualisation.quadlet.containers ? postgres);
+assert lib.hasInfix "@netcup:6432/postgres" lemonades.sops.templates."teldrive.env".content;
 assert lib.hasInfix ''iifname "eth0" ct status dnat tcp dport { 80, 443 } accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat udp dport 443 accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat drop'' containerIngress;

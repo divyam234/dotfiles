@@ -25,6 +25,7 @@ let
     "gproxy/master_key"
     "nordvpn/private_key"
     "postgres/password"
+    "postgres/replication_password"
     "postgres/user"
     "redis/password"
     "restic/password"

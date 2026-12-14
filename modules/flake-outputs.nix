@@ -140,7 +140,7 @@
           pkgs = self.nixosConfigurations.ideapad.pkgs;
         };
         laptop = import ../lib/checks/laptop.nix { inherit home laptop; };
-        netcup = import ../lib/checks/netcup.nix { inherit lib netcup; };
+        netcup = import ../lib/checks/netcup.nix { inherit lemonades lib netcup; };
         security = import ../lib/checks/security.nix {
           inherit
             homelab

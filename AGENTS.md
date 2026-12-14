@@ -23,7 +23,7 @@ entity -> same-named host aspect -> reusable aspects -> NixOS/Home Manager modul
 - `hosts/<name>/default.nix` defines the host aspect and selects shared platform aspects once.
 - Reusable behavior lives in `modules/aspects/`; aspects expose `den.aspects.<name>`, compose through `includes`, and provide `nixos` and/or `homeManager` functions.
 - `modules/core/` defines Den defaults, schemas, shared arguments, and host options. Libraries and overlays are assembled in `lib/bootstrap.nix`.
-- Cross-aspect data flows through the shared quirks `caddyRoutes`, `caddyLayer4Routes`, `postgresDatabases`, `postgresSchemas`, `nixosSecrets`, and `homeSecrets`. Consumers must reject duplicate top-level names where names are significant.
+- Cross-aspect data flows through the shared quirks `caddyRoutes`, `caddyLayer4Routes`, `nixosSecrets`, and `homeSecrets`. Consumers must reject duplicate top-level names where names are significant. Applications manage their own database schemas and migrations; PostgreSQL provisioning is limited to replication infrastructure.
 - Secrets flow from the allowed catalog in `lib/secrets.nix` and the injected `secrets` argument into SOPS templates. Aspects emit catalog paths through `nixosSecrets` or `homeSecrets`; prefer `secrets` placeholders and `secrets.mkTemplate { name, content }`, and do not set `sopsFile` in leaf aspects.
 - Service aspects define Quadlet units and their systemd runtime dependencies. Do not duplicate `oci-service`, `requires-domain`, or `requires-secrets` through leaf services; Den `includes` are compositional, not identity-deduplicated.
 

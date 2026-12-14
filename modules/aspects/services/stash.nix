@@ -8,8 +8,6 @@
       "stash/secret_key"
     ];
 
-    postgresSchemas.stash = { };
-
     caddyRoutes.stash = {
       host = "stash.${host.domain}";
       access = "tailnet";

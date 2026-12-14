@@ -74,6 +74,10 @@ let
       "password"
     ]
     [
+      "postgres"
+      "replication_password"
+    ]
+    [
       "teldrive"
       "signing_key"
     ]
