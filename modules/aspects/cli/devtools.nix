@@ -16,8 +16,6 @@
           automake
           bear
           bun
-          cargo
-          clippy
           cmake
           deadnix
           delve
@@ -45,8 +43,7 @@
           pkg-config
           pnpm
           python3
-          rustc
-          rustfmt
+          rust-bin.stable.latest.default
           shellcheck
           shfmt
           sqlc

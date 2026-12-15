@@ -3,6 +3,7 @@ let
   dotfilesLib = import ./default.nix { inherit inputs lib; };
 
   additionalOverlays = [
+    inputs.rust-overlay.overlays.default
     inputs.teldrive.overlays.default
     (final: _prev: dotfilesLib.importPackages final ../packages)
   ];

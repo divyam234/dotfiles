@@ -68,6 +68,21 @@
         "type": "github"
       }
     },
+    "crane": {
+      "locked": {
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "den": {
       "locked": {
         "lastModified": 1797236547,
@@ -328,6 +343,7 @@
     },
     "nix-pkgs": {
       "inputs": {
+        "crane": "crane",
         "home-manager": [
           "home-manager"
         ],
@@ -335,14 +351,17 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "rust-overlay": [
+          "rust-overlay"
+        ],
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797321232,
-        "narHash": "sha256-DdLU1TaP1o/739p/m7DjjKVLO5mJ3GhZIsJQLZ6aNO8=",
+        "lastModified": 1797328513,
+        "narHash": "sha256-vpv1E4n/jdTIU77qfzfy/9rS2zlIFKNsazmj7JMhz9I=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "7546afae153287f42d9fa17a44ad1f3eec3cb073",
+        "rev": "16d370fdf0a8ca9672a7fd5e9f45f7f1a04504ad",
         "type": "github"
       },
       "original": {
@@ -436,10 +455,31 @@
         "nixos-facter-modules": "nixos-facter-modules",
         "nixpkgs": "nixpkgs",
         "quadlet-nix": "quadlet-nix",
+        "rust-overlay": "rust-overlay",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "teldrive": "teldrive",
         "tinted-sublime-text": "tinted-sublime-text"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797267994,
+        "narHash": "sha256-pE17kWMafXLEPPWqnKJI7JBbLxuxdnA8SSkUrhmpEcs=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "4740c1e9f7ac4f135d7944780e1e891f5605a9cd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
       }
     },
     "sops-nix": {

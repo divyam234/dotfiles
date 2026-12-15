@@ -2,11 +2,19 @@
   lib,
   installShellFiles,
   makeWrapper,
+  makeRustPlatform,
   podman,
-  rustPlatform,
+  rust-bin,
   systemd,
 }:
 
+let
+  rustToolchain = rust-bin.stable.latest.default;
+  rustPlatform = makeRustPlatform {
+    cargo = rustToolchain;
+    rustc = rustToolchain;
+  };
+in
 rustPlatform.buildRustPackage {
   pname = "svc";
   version = (lib.importTOML ./Cargo.toml).package.version;
