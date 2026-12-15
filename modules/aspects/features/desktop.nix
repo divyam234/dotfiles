@@ -2,7 +2,6 @@
 {
   den.aspects.desktop = { user, ... }: {
     includes = [
-      den.aspects.fluxdown
       den.aspects.development
       den.aspects.audio
       den.aspects.fonts

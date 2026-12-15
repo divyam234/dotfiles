@@ -39,7 +39,6 @@
       inputs = {
         home-manager.follows = "home-manager";
         nixpkgs.follows = "nixpkgs";
-        rust-overlay.follows = "rust-overlay";
       };
     };
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";

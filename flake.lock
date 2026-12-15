@@ -68,21 +68,6 @@
         "type": "github"
       }
     },
-    "crane": {
-      "locked": {
-        "lastModified": 1796168165,
-        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "type": "github"
-      }
-    },
     "den": {
       "locked": {
         "lastModified": 1797321931,
@@ -343,7 +328,6 @@
     },
     "nix-pkgs": {
       "inputs": {
-        "crane": "crane",
         "home-manager": [
           "home-manager"
         ],
@@ -351,17 +335,14 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rust-overlay": [
-          "rust-overlay"
-        ],
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797333035,
-        "narHash": "sha256-WdsDPYlAWNGNtuKwdIuX7lcS1xvYMyVivVfDx0+DxMo=",
+        "lastModified": 1797344350,
+        "narHash": "sha256-ioA9rUR3SbmOZTwEIezbwRri05VH/7RiCv28ci44uqQ=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "3ca85a3065d8abd7e8a4f07dc14d1c011f9d9215",
+        "rev": "909e25c7ba491a9b1f0cf6dc193f9aa4f7a8bdf8",
         "type": "github"
       },
       "original": {
