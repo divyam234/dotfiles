@@ -129,11 +129,16 @@ in
           secrets = dotfilesLib.secrets.for { inherit config host; };
         in
         {
-          imports = [ inputs.sops-nix.homeManagerModules.sops ];
+          imports = [
+            inputs.sops-nix.homeManagerModules.sops
+            inputs.nix-pkgs.homeManagerModules.default
+          ];
           home.stateVersion = "26.05";
           home.packages = [ pkgs.sops ];
           _module.args.secrets = secrets;
-          nixpkgs = packagePolicy;
+          nixpkgs = packagePolicy // {
+            overlays = lib.mkAfter dotBootstrap.additionalOverlays;
+          };
           sops.age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
           sops.secrets = secrets.declare (secrets.select homeSecrets);
         };

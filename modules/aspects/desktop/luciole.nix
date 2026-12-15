@@ -1,4 +1,4 @@
-{ den, inputs, ... }:
+{ den, ... }:
 {
   den.aspects.luciole.homeManager =
     {
@@ -11,7 +11,6 @@
       colors = config.lib.stylix.colors.withHashtag;
     in
     {
-      imports = [ inputs.nix-pkgs.homeManagerModules.luciole ];
       programs.luciole = {
         enable = true;
         settings.browser.color_scheme = lib.mkDefault "auto";

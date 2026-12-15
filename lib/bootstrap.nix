@@ -2,12 +2,12 @@
 let
   dotfilesLib = import ./default.nix { inherit inputs lib; };
 
-  overlays = [
-    inputs.nix-pkgs.overlays.default
+  additionalOverlays = [
     inputs.teldrive.overlays.default
     (final: _prev: dotfilesLib.importPackages final ../packages)
   ];
+  overlays = [ inputs.nix-pkgs.overlays.default ] ++ additionalOverlays;
 in
 {
-  inherit dotfilesLib overlays;
+  inherit dotfilesLib overlays additionalOverlays;
 }

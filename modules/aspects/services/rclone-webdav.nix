@@ -1,4 +1,4 @@
-{ den, inputs, ... }:
+{ den, ... }:
 {
   den.schema.host =
     { lib, ... }:
@@ -60,8 +60,6 @@
         endpoint = "${host.postgres.proxyHost}:6432/postgres?schema=rclone&init_schema=false";
       in
       {
-        imports = [ inputs.nix-pkgs.homeManagerModules.rclone ];
-
         sops.templates."rclone-webdav.env" = secrets.mkTemplate {
           name = "rclone-webdav.env";
           path = rcloneEnv;
