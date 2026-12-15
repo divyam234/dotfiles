@@ -1,12 +1,8 @@
 { den, ... }:
 {
-  den.aspects.desktop.includes = [
-    den.aspects.desktop-common
-    den.aspects.fluxdown
-  ];
-
-  den.aspects.desktop-common = { user, ... }: {
+  den.aspects.desktop = { user, ... }: {
     includes = [
+      den.aspects.fluxdown
       den.aspects.development
       den.aspects.audio
       den.aspects.fonts

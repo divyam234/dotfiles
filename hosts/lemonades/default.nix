@@ -5,7 +5,7 @@
       den.aspects.base
       den.aspects.home-manager-policy
       den.aspects.phone
-      den.aspects.desktop-common
+      den.aspects.desktop
       den.aspects.security-workstation
       den.aspects.oci-base
       den.aspects.container-network
