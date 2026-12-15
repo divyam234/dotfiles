@@ -152,7 +152,7 @@ in
               {
                 match = {
                   app_id = "brave-browser$";
-                  title = "(?i)picture.?in.?picture";
+                  title = "[Pp][Ii][Cc][Tt][Uu][Rr][Ee].?[Ii][Nn].?[Pp][Ii][Cc][Tt][Uu][Rr][Ee]";
                 };
                 opacity = 1.0;
               }
@@ -172,20 +172,6 @@ in
                 blur_optimized = false;
               }
             ];
-            animation = {
-              workspaces.curve = "spring:0.80,523";
-              windows_in = {
-                duration_ms = 150;
-                curve = "0.16,1,0.3,1";
-              };
-              windows_out = {
-                duration_ms = 150;
-                curve = "0.25,0.46,0.45,0.94";
-              };
-              windows_move.curve = "spring:0.75,323";
-              windows_resize.curve = "spring:0.85,423";
-              overview.curve = "spring:0.85,800";
-            };
             output = builtins.listToAttrs (
               map (o: {
                 inherit (o) name;
