@@ -313,11 +313,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794386028,
-        "narHash": "sha256-LDHee0v4ScAjRHzfoNfoC+46F3eNM4OK7SdgjaeOfmw=",
+        "lastModified": 1797339253,
+        "narHash": "sha256-OK9ULJSlxmbHF3HmJdxOYFqJs4+Ac5yl+LKP9dCskkA=",
         "owner": "divyam234",
         "repo": "nix-cache",
-        "rev": "6efbc7336835491e8dfffccc00b6441c301dcf3e",
+        "rev": "d3364236ac259e85abcaf274adef318a916850ef",
         "type": "github"
       },
       "original": {
@@ -338,11 +338,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797344350,
-        "narHash": "sha256-ioA9rUR3SbmOZTwEIezbwRri05VH/7RiCv28ci44uqQ=",
+        "lastModified": 1797350889,
+        "narHash": "sha256-/0RUr49L90KKaTviNk8iPSvP3N6X8HP742rLftjSo8w=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "909e25c7ba491a9b1f0cf6dc193f9aa4f7a8bdf8",
+        "rev": "e177f8337864dc0088bb52ba8a8a5100b28d6bf0",
         "type": "github"
       },
       "original": {
@@ -368,11 +368,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796840808,
-        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
+        "lastModified": 1797189117,
+        "narHash": "sha256-vrZ57D6py3H5lm1PIVOoIsn2MKetRMkXCz/YKuyb19A=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+        "rev": "39b5f66b5e5b20ccd09f8bb68dfb44126068fe94",
         "type": "github"
       },
       "original": {
