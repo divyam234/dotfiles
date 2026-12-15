@@ -16,7 +16,7 @@
           brightnessctl
           playerctl
           telegram-desktop
-          hakone
+          vela-player
           obs-studio
           ddcutil
           upower
@@ -43,7 +43,7 @@
               "audio/x-wav"
               "application/ogg"
               "application/x-matroska"
-            ] (_: [ "hakone.desktop" ])
+            ] (_: [ "vela-player.desktop" ])
             // {
               "application/pdf" = [ "ai.storyteller.pdfcraft.desktop" ];
             };

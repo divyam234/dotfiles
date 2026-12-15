@@ -146,7 +146,7 @@ in
                 default_scrolling_extent = 0.5;
               }
               {
-                match.app_id = "hakone";
+                match.app_id = "vela-player";
                 opacity = 1.0;
               }
               {

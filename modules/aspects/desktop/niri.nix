@@ -266,7 +266,7 @@ in
 
           window-rule {
               opacity 0.9
-              exclude app-id="hakone"
+              exclude app-id="vela-player"
           }
 
           window-rule {
