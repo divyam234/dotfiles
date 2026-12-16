@@ -12,7 +12,11 @@
             name = networkName;
             driver = "bridge";
             interfaceName = "br-${networkName}";
-            subnets = [ "10.89.0.0/24" ];
+            ipv6 = true;
+            subnets = [
+              "10.89.0.0/24"
+              "fd89:ca91::/64"
+            ];
           };
           serviceConfig.ExecStop = "-${pkgs.podman}/bin/podman network rm ${networkName}";
         };
