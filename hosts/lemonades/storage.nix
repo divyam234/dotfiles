@@ -27,6 +27,12 @@ in
     ];
   };
 
+  # Let bhunter create/rename top-level entries on the drive (stash caches);
+  # non-recursive, mountpoint itself only.
+  systemd.tmpfiles.rules = [
+    "d /mnt/drive 0755 bhunter users -"
+  ];
+
   system.build.rootfsImage = pkgs.callPackage ../../packages/phone-rootfs-image.nix {
     inherit config volumeLabel;
     partitionBytes = userdataBytes;
