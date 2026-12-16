@@ -15,6 +15,11 @@
             default = false;
             description = "Advertise this host as a Tailscale exit node.";
           };
+          options.dnsSuffix = lib.mkOption {
+            type = lib.types.str;
+            default = "tail69fe7a.ts.net";
+            description = "MagicDNS suffix of this tailnet; a host's full MagicDNS name is <host>.${"$"}{dnsSuffix}. Short names are shadowed by the /etc/hosts self-entry inside containers.";
+          };
         };
         default = { };
         description = "Host-specific Tailscale settings.";
