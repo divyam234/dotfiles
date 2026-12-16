@@ -218,7 +218,6 @@
           };
           providers = {
             openai = {
-              package = "aisdk:@ai-sdk/openai";
               settings = {
                 baseURL = gproxyBaseUrl;
                 apiKey = "{env:OPENAI_API_KEY}";
@@ -233,6 +232,10 @@
           };
 
           plugins = [
+            {
+              package = "${config.xdg.configHome}/opencode/gproxy-models";
+              options.baseURL = gproxyBaseUrl;
+            }
             "oh-my-opencode-slim"
           ];
 
@@ -361,6 +364,7 @@
         home = {
           # Declarative settings: use project config or --config for overrides.
           file = {
+            ".config/opencode/gproxy-models/index.ts".source = ./gproxy-models/index.ts;
             ".omp/agent/config.yml".source = yaml.generate "omp-config.yml" ompConfig;
             ".omp/agent/models.yml".source = yaml.generate "omp-models.yml" ompModels;
             ".omp/agent/extensions/gproxy-codex.ts".text =
