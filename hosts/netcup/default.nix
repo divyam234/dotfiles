@@ -5,6 +5,7 @@
       den.aspects.infra-host
 
       den.aspects.adguard
+      den.aspects.agy
       den.aspects.camofox
       den.aspects.codeforge
       den.aspects.forgejo
