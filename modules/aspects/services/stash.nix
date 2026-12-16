@@ -79,7 +79,7 @@
                 };
                 serviceConfig.ExecStartPre =
                   "${pkgs.coreutils}/bin/install -d -m 0750 -o 1000 -g 100 "
-                  + "${cacheDir}/images ${cacheDir}/rclone";
+                  + "${cacheDir} ${cacheDir}/images ${cacheDir}/rclone";
               };
             };
         };
