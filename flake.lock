@@ -70,11 +70,11 @@
     },
     "den": {
       "locked": {
-        "lastModified": 1797390766,
-        "narHash": "sha256-r3oqHC6FGZgu1ugM2uc40mcm5t/tFd6H9l0W6bPsaSE=",
+        "lastModified": 1797397706,
+        "narHash": "sha256-cJV7exuBisYNgUdKwYIVimMe2+j32GTCwiS55164ezo=",
         "owner": "denful",
         "repo": "den",
-        "rev": "a6623608d8e0dd4511cd2675b59f75cbb7e7aca6",
+        "rev": "956841b09e73c9c6d641d7788ed99e7732056cc6",
         "type": "github"
       },
       "original": {
@@ -338,11 +338,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797350889,
-        "narHash": "sha256-/0RUr49L90KKaTviNk8iPSvP3N6X8HP742rLftjSo8w=",
+        "lastModified": 1797396345,
+        "narHash": "sha256-MHy9uyXssJj6GYJSb5ysWtn+UtWs/ArhERpGD1lZVfU=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "e177f8337864dc0088bb52ba8a8a5100b28d6bf0",
+        "rev": "5ac864f321026d2396157df09fda930d865ff937",
         "type": "github"
       },
       "original": {
