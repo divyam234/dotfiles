@@ -13,6 +13,23 @@ in
       imports = [ inputs.nix-pkgs.nixosModules.umbriel ];
       programs.umbriel.enable = true;
       programs.umbriel.package = pkgs.umbriel;
+      xdg.portal.config.umbriel = {
+        default = [
+          "umbriel"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.FileChooser" = [
+          "luciole"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.ScreenCast" = [ "umbriel" ];
+        "org.freedesktop.impl.portal.Screenshot" = [ "umbriel" ];
+        "org.freedesktop.impl.portal.InputCapture" = [ "umbriel" ];
+        "org.freedesktop.impl.portal.GlobalShortcuts" = [ "umbriel" ];
+        "org.freedesktop.impl.portal.Access" = [ "gtk" ];
+        "org.freedesktop.impl.portal.Notification" = [ "gtk" ];
+        "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
+      };
     };
 
     homeManager =

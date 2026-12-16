@@ -12,6 +12,7 @@
 
     workstation.includes = [
       den.aspects.desktop
+      den.aspects.umbriel
       den.aspects.security-workstation
     ];
 

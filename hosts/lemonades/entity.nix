@@ -18,6 +18,7 @@ _: {
       }
     ];
     greeter = {
+      session = "niri";
       output.scale = null;
       output.refreshRate = "DSI-1:60; DP-1:74.973";
     };
