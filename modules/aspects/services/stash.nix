@@ -64,7 +64,7 @@
                     RCLONE_VFS_CACHE_MAX_AGE = "8670h";
                     RCLONE_DIR_CACHE_TIME = "24h";
                     RCLONE_VFS_READ_AHEAD = "384Mi";
-                    RCLONE_TELDRIVE_API_HOST = "http://${host.name}:8090";
+                    RCLONE_TELDRIVE_API_HOST = "http://${host.name}.tail69fe7a.ts.net:8090";
                     RCLONE_POLL_INTERVAL = "1s";
                   };
                   volumes = [
@@ -124,7 +124,7 @@
                   networkAliases = [ "stash-worker" ];
                   environments = {
                     STASH_CAMOFOX_URL = "http://camofox-browser:9377";
-                    STASH_EMBEDDING_URL = "http://${host.name}:8081/v1";
+                    STASH_EMBEDDING_URL = "http://${host.name}.tail69fe7a.ts.net:8081/v1";
                   };
                   volumes = [
                     "${downloadsDir}:/downloads"

@@ -112,7 +112,7 @@ assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
 assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
 assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
 assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
-assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://lemonades:8090";
+assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://lemonades.tail69fe7a.ts.net:8090";
 assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"
@@ -157,7 +157,7 @@ assert
     }
   ];
 assert lib.hasInfix "git.${domain}" caddyfile;
-assert lib.hasInfix "reverse_proxy netcup:18473" caddyfile;
+assert lib.hasInfix "reverse_proxy netcup.tail69fe7a.ts.net:18473" caddyfile;
 assert builtins.elem 18473 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
 assert builtins.elem {
   name = "codeforge.${domain}";

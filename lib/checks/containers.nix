@@ -175,7 +175,7 @@ assert builtins.elem 8081 netcup.networking.firewall.interfaces.br-svc.allowedTC
 assert !(builtins.elem 8081 netcup.networking.firewall.allowedTCPPorts);
 assert
   netcup.virtualisation.quadlet.containers.stash-worker.containerConfig.environments.STASH_EMBEDDING_URL
-  == "http://netcup:8081/v1";
+  == "http://netcup.tail69fe7a.ts.net:8081/v1";
 assert
   !(
     netcup.virtualisation.quadlet.containers.stash-worker.secretEnvironment ? STASH_EMBEDDING_API_KEY

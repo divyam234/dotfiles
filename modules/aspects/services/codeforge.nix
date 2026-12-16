@@ -8,7 +8,7 @@
         host = "codeforge.${host.domain}";
         access = "public";
         proxied = true;
-        upstreams = [ "${host.name}:18473" ];
+        upstreams = [ "${host.name}.tail69fe7a.ts.net:18473" ];
       };
     };
 
