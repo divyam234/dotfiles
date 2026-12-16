@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.lemonades = { ... }: {
+  den.aspects.lemonades = {
     includes = [
       den.aspects.base
       den.aspects.home-manager-policy
