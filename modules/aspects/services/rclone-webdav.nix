@@ -39,14 +39,6 @@
       "postgres/password"
     ];
 
-    nixos =
-      { containers, ... }:
-      {
-        networking.firewall.interfaces."br-${containers.networkName}".allowedTCPPorts = [
-          host.rcloneWebdav.port
-        ];
-      };
-
     homeManager =
       {
         config,

@@ -2,8 +2,7 @@ _: {
   den.hosts.aarch64-linux.lemonades = {
     postgres.primaryHost = "netcup";
     postgres.proxyHost = "lemonades";
-    rcloneWebdav.cacheDir = "/mnt/drive/rclone";
-    rcloneWebdav.teldriveApiHost = "http://127.0.0.1:8090";
+    stash.cacheDir = "/mnt/drive/stash";
 
     # Niri uses the external monitor for the docked desktop.
     outputs = [

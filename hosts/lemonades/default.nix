@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.lemonades = { host, ... }: {
+  den.aspects.lemonades = { ... }: {
     includes = [
       den.aspects.base
       den.aspects.home-manager-policy
@@ -9,19 +9,13 @@
       den.aspects.security-workstation
       den.aspects.oci-base
       den.aspects.container-network
-      den.aspects.rclone-webdav
       den.aspects.teldrive-native
       den.aspects.postgres-replica
       den.aspects.pgdog-replica
+      den.aspects.stash-serve
       den.aspects.caddy
       den.aspects.cloudflare-dns
     ];
-
-    caddyRoutes.media = {
-      host = "media.${host.domain}";
-      access = "tailnet";
-      upstreams = [ "host.containers.internal:${toString host.rcloneWebdav.port}" ];
-    };
 
     nixos = { containers, ... }: {
       imports = [
@@ -51,11 +45,6 @@
             iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } accept
             iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 accept
             iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat drop
-          }
-
-          chain input {
-            type filter hook input priority -10; policy accept;
-            iifname != { "lo", "br-${containers.networkName}" } tcp dport ${toString host.rcloneWebdav.port} drop
           }
         '';
       };

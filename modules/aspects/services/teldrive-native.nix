@@ -41,7 +41,7 @@
           package = pkgs.teldrive-bin;
           environmentFile = config.sops.templates."teldrive.env".path;
           settings = {
-            http.address = "127.0.0.1:8090";
+            http.address = "0.0.0.0:8090";
             database.auto-migrate-legacy = false;
             jobs.run-workers = false;
             telegram = {

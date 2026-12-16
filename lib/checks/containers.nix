@@ -20,7 +20,6 @@ let
     "postgres"
     "redis"
     "siyuan"
-    "stash"
     "stash-worker"
     "vaultwarden"
   ];
@@ -171,12 +170,12 @@ assert embeddingService.Install.WantedBy == [ "default.target" ];
 assert embeddingService.Unit.StartLimitIntervalSec == 0;
 assert embeddingService.Service.Restart == "always";
 assert lib.any (lib.hasInfix "/bin/llama-server") embeddingService.Service.ExecStart;
-assert lib.any (lib.hasInfix "10.89.0.1") embeddingService.Service.ExecStart;
+assert lib.any (lib.hasInfix "0.0.0.0") embeddingService.Service.ExecStart;
 assert builtins.elem 8081 netcup.networking.firewall.interfaces.br-svc.allowedTCPPorts;
 assert !(builtins.elem 8081 netcup.networking.firewall.allowedTCPPorts);
 assert
   netcup.virtualisation.quadlet.containers.stash-worker.containerConfig.environments.STASH_EMBEDDING_URL
-  == "http://host.containers.internal:8081/v1";
+  == "http://netcup:8081/v1";
 assert
   !(
     netcup.virtualisation.quadlet.containers.stash-worker.secretEnvironment ? STASH_EMBEDDING_API_KEY

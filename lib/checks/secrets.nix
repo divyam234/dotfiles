@@ -94,7 +94,6 @@ let
     "postgres.env"
     "redis.env"
     "stash-worker.env"
-    "stash.env"
     "streamweave.env"
     "teldrive.env"
     "vaultwarden.env"

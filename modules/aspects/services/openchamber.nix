@@ -6,7 +6,7 @@
       openchamber = {
         host = "ai.${host.domain}";
         access = "tailnet";
-        upstreams = [ "host.containers.internal:39173" ];
+        upstreams = [ "${host.name}:39173" ];
       };
     };
 

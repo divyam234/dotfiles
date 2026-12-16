@@ -20,6 +20,11 @@ let
   containerIngress = netcup.networking.nftables.tables.container-ingress.content;
   primary = netcup.virtualisation.quadlet.containers.postgres;
   replica = lemonades.virtualisation.quadlet.containers.postgres-replica;
+  stashServe = lemonades.virtualisation.quadlet.containers.stash;
+  lemonadesCaddyfile = lemonades.environment.etc."caddy/Caddyfile".text;
+  lemonadesDnsManifest = builtins.fromJSON (
+    builtins.readFile lemonades.environment.etc."cloudflare-dns/manifest.json".source
+  );
   primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
 in
 assert builtins.hasAttr userName netcup.home-manager.users;
@@ -89,8 +94,7 @@ assert lemonades.sops.secrets ? "postgres/replication_password";
 assert !(lemonades.systemd.services ? postgres-provision);
 assert !(lemonades.virtualisation.quadlet.containers ? postgres);
 assert lib.hasInfix "@lemonades:6432/postgres" lemonades.sops.templates."teldrive.env".content;
-assert lib.hasInfix "@lemonades:6432/postgres?schema=rclone&init_schema=false"
-  lemonades.home-manager.users.${userName}.sops.templates."rclone-webdav.env".content;
+assert lemonades.services.teldrive.settings.http.address == "0.0.0.0:8090";
 assert lemonades.home-manager.extraSpecialArgs.postgresProxyHost == "lemonades";
 assert builtins.elem "pgdog.service" lemonades.systemd.services.teldrive.after;
 assert
@@ -102,6 +106,33 @@ assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat ud
   lemonades.networking.nftables.tables.container-ingress.content;
 assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat drop''
   lemonades.networking.nftables.tables.container-ingress.content;
+assert lemonades.virtualisation.quadlet.containers ? stash;
+assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
+  stashServe.unitConfig.Requires;
+assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
+assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
+assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://lemonades:8090";
+assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
+  stashServe.containerConfig.volumes;
+assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"
+  stashServe.containerConfig.volumes;
+assert builtins.elem "/mnt/drive/stash" stashServe.unitConfig.RequiresMountsFor;
+assert builtins.elem 8090
+  lemonades.networking.firewall.interfaces."br-svc".allowedTCPPorts;
+assert lemonades.sops.secrets ? "stash/secret_key";
+assert lib.hasInfix "@pgdog:6432/postgres" lemonades.sops.templates."stash.env".content;
+assert lib.hasInfix "stash.${domain}" lemonadesCaddyfile;
+assert lib.hasInfix "reverse_proxy stash:8080" lemonadesCaddyfile;
+assert
+  builtins.filter (record: record.name == "stash.${domain}") lemonadesDnsManifest.records == [
+    {
+      name = "stash.${domain}";
+      proxied = false;
+      target = "tailscale-ipv4";
+      type = "A";
+    }
+  ];
 assert lib.hasInfix ''iifname "eth0" ct status dnat tcp dport { 80, 443 } accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat udp dport 443 accept'' containerIngress;
 assert lib.hasInfix ''iifname "eth0" ct status dnat drop'' containerIngress;
@@ -127,7 +158,7 @@ assert
     }
   ];
 assert lib.hasInfix "git.${domain}" caddyfile;
-assert lib.hasInfix "reverse_proxy host.containers.internal:18473" caddyfile;
+assert lib.hasInfix "reverse_proxy netcup:18473" caddyfile;
 assert builtins.elem 18473 netcup.networking.firewall.interfaces."br-svc".allowedTCPPorts;
 assert builtins.elem {
   name = "codeforge.${domain}";

@@ -18,7 +18,7 @@
       den.aspects.redis
       den.aspects.restic
       den.aspects.siyuan
-      den.aspects.stash
+      den.aspects.stash-worker
       den.aspects.streamweave
       den.aspects.teldrive
       den.aspects.tern-remote
