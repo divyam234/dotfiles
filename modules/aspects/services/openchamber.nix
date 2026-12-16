@@ -42,7 +42,7 @@
                 "%h/.config/opencode/opencode.env"
                 "%h/.config/opencode/opencode-server.env"
               ];
-              ExecStart = "${pkgs.opencode}/bin/opencode serve --port 4095";
+              ExecStart = "${pkgs.opencode}/bin/opencode serve --hostname 0.0.0.0 --port 4095";
               Restart = "on-failure";
               RestartSec = "5s";
             };

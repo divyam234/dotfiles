@@ -1,10 +1,10 @@
 import { Model, Plugin, Provider } from "@opencode/plugin";
 
-function parseModelIDs(value: unknown): string[] {
+function parseModelIDs(value) {
   if (!value || typeof value !== "object" || !("data" in value) || !Array.isArray(value.data)) {
     throw new Error("Invalid GProxy model inventory");
   }
-  const ids = value.data.map((entry: unknown) => {
+  const ids = value.data.map(entry => {
     if (!entry || typeof entry !== "object" || !("id" in entry)
       || typeof entry.id !== "string" || !entry.id.trim()) {
       throw new Error("Invalid GProxy model ID");
@@ -24,7 +24,7 @@ export default Plugin.define({
     const providerID = Provider.ID.make("openai");
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("GProxy model discovery requires OPENAI_API_KEY");
-    let inventory: string[];
+    let inventory;
     try {
       const response = await fetch(`${baseURL.replace(/\/+$/, "")}/models`, {
         headers: { Authorization: `Bearer ${apiKey}` },

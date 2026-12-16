@@ -41,8 +41,6 @@
               gp = "git push";
               gl = "git log --oneline --graph --decorate";
               lg = "lazygit";
-              nfu = "nix flake update";
-              oc = "opencode";
               zj = "zellij";
               ".." = "cd ..";
               "..." = "cd ../..";

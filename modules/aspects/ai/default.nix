@@ -5,6 +5,7 @@
     homeSecrets = [
       "openai/api_key"
       "camofox/api_key"
+      "opencode/server_password"
     ];
 
     homeManager =
@@ -24,6 +25,20 @@
         gproxyBaseUrl = "https://gproxy.${host.domain}/codex/v1";
         deepseekBaseUrl = "https://gproxy.${host.domain}/deepseek/v1";
         opencodeEnvFile = "${config.xdg.configHome}/opencode/opencode.env";
+
+        ocs = pkgs.writeShellScriptBin "ocs" ''
+          password_file=${lib.escapeShellArg secrets.opencode.server_password.path}
+          if [ ! -r "$password_file" ]; then
+            echo "ocs: OpenCode server password is unavailable" >&2
+            exit 1
+          fi
+          export OPENCODE_SERVER_PASSWORD="$(${pkgs.coreutils}/bin/cat "$password_file")"
+          if [ -z "$OPENCODE_SERVER_PASSWORD" ]; then
+            echo "ocs: OpenCode server password is empty" >&2
+            exit 1
+          fi
+          exec ${lib.getExe pkgs.opencode} --server http://netcup:4095 "$@"
+        '';
 
         mkAgent =
           {
@@ -294,7 +309,10 @@
         };
       in
       {
-        home.packages = [ pkgs.antigravity-cli ];
+        home.packages = [
+          pkgs.antigravity-cli
+          ocs
+        ];
 
         programs = {
           opencode = {
@@ -364,7 +382,7 @@
         home = {
           # Declarative settings: use project config or --config for overrides.
           file = {
-            ".config/opencode/gproxy-models/index.ts".source = ./gproxy-models/index.ts;
+            ".config/opencode/gproxy-models".source = ./gproxy-models;
             ".omp/agent/config.yml".source = yaml.generate "omp-config.yml" ompConfig;
             ".omp/agent/models.yml".source = yaml.generate "omp-models.yml" ompModels;
             ".omp/agent/extensions/gproxy-codex.ts".text =
