@@ -23,7 +23,6 @@
 
         gproxyBaseUrl = "https://gproxy.${host.domain}/codex/v1";
         deepseekBaseUrl = "https://gproxy.${host.domain}/deepseek/v1";
-        chatgptBaseUrl = "https://gproxy.${host.domain}/chatgpt/v1";
         opencodeEnvFile = "${config.xdg.configHome}/opencode/opencode.env";
 
         mkAgent =
@@ -52,22 +51,6 @@
               api = "openai-completions";
               apiKey = "OPENAI_API_KEY";
             };
-            chatgpt = {
-              baseUrl = chatgptBaseUrl;
-              api = "openai-responses";
-              apiKey = "OPENAI_API_KEY";
-              headers.x-gproxy-harness = "omp";
-              discovery.type = "openai-models-list";
-              modelOverrides = {
-                ${models.openaiStrong} = {
-                  omitMaxOutputTokens = true;
-                  remoteCompaction = {
-                    api = "openai-responses";
-                    v2StreamingEnabled = true;
-                  };
-                };
-              };
-            };
             openai-codex = {
               baseUrl = gproxyBaseUrl;
               api = "openai-responses";
@@ -86,6 +69,7 @@
                   [
                     models.openaiStrong
                     models.openaiFast
+                    "gpt-6.1-terra"
                   ]
               );
             };
@@ -188,38 +172,29 @@
             light = "stylix";
           };
           enabledModels = [
-            "chatgpt/${models.openaiStrong}"
             "openai-codex/${models.openaiStrong}"
             "openai-codex/${models.openaiFast}"
+            "openai-codex/gpt-6.1-terra"
           ];
           modelRoles = {
-            default = "chatgpt/${models.openaiStrong}:medium";
-            smol = "chatgpt/${models.openaiStrong}:low";
-            slow = "chatgpt/${models.openaiStrong}:high";
+            default = "openai-codex/${models.openaiStrong}:low";
+            smol = "openai-codex/gpt-6.1-terra:low";
+            slow = "openai-codex/${models.openaiStrong}:high";
             plan = "@slow";
           };
           modelPreset = "codex";
           modelPresets = {
-            chatgpt = {
-              modelRoles = {
-                default = "chatgpt/${models.openaiStrong}:medium";
-                smol = "chatgpt/${models.openaiStrong}:low";
-                slow = "chatgpt/${models.openaiStrong}:high";
-                plan = "chatgpt/${models.openaiStrong}:high";
-              };
-              defaultThinkingLevel = "medium";
-            };
             codex = {
               modelRoles = {
-                default = "openai-codex/${models.openaiStrong}:medium";
-                smol = "openai-codex/${models.openaiFast}:low";
+                default = "openai-codex/${models.openaiStrong}:low";
+                smol = "openai-codex/gpt-6.1-terra:low";
                 slow = "openai-codex/${models.openaiStrong}:high";
                 plan = "openai-codex/${models.openaiStrong}:high";
               };
-              defaultThinkingLevel = "medium";
+              defaultThinkingLevel = "low";
             };
           };
-          defaultThinkingLevel = "medium";
+          defaultThinkingLevel = "low";
           hideThinkingBlock = false;
           statusLine.compactThinkingLevel = false;
           tui.renderMermaid = true;
@@ -255,16 +230,6 @@
               apiKey = "{env:OPENAI_API_KEY}";
             };
 
-            openaichat = {
-              package = "aisdk:@ai-sdk/openai";
-              settings = {
-                baseURL = chatgptBaseUrl;
-                apiKey = "{env:OPENAI_API_KEY}";
-              };
-              models = {
-                "gpt-6.2-sol" = { };
-              };
-            };
           };
 
           plugins = [
@@ -306,12 +271,12 @@
               };
 
               explorer = mkAgent {
-                model = "openai/${models.openaiFast}";
+                model = "openai/gpt-6.1-terra";
                 variant = "low";
               };
 
               designer = mkAgent {
-                model = "openai/${models.openaiFast}";
+                model = "openai/gpt-6.1-terra";
                 variant = "medium";
               };
 
@@ -326,6 +291,8 @@
         };
       in
       {
+        home.packages = [ pkgs.antigravity-cli ];
+
         programs = {
           opencode = {
             enable = true;
@@ -399,9 +366,6 @@
             ".omp/agent/extensions/gproxy-codex.ts".text =
               builtins.replaceStrings [ "@GPROXY_BASE_URL@" ] [ gproxyBaseUrl ]
                 (builtins.readFile ./gproxy-codex.ts);
-            ".omp/agent/extensions/gproxy-subagent-lifecycle.ts".text =
-              builtins.replaceStrings [ "@GPROXY_CHATGPT_BASE_URL@" ] [ chatgptBaseUrl ]
-                (builtins.readFile ./gproxy-subagent-lifecycle.ts);
 
             ".omp/agent/mcp.json".text = builtins.toJSON ompMcp;
             ".omp/agent/themes/stylix.json".source = json.generate "omp-stylix.json" ompTheme;
