@@ -1,0 +1,29 @@
+From eeb3a3b3c17eb076e53fe48d18fdf9641d425d17 Mon Sep 17 00:00:00 2001
+From: test <test@local>
+Date: Thu, 17 Dec 2026 19:58:08 +0530
+Subject: [PATCH] mst-v10:
+ 25-drm-msm-dp-mark-the-SST-bridge-disconnected-when-an-.patch
+
+---
+ drivers/gpu/drm/msm/dp/dp_display.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
+index 75452c57..768cd211 100644
+--- a/drivers/gpu/drm/msm/dp/dp_display.c
++++ b/drivers/gpu/drm/msm/dp/dp_display.c
+@@ -1115,6 +1115,11 @@ enum drm_connector_status msm_dp_bridge_detect(struct drm_bridge *bridge,
+ 			status = connector_status_disconnected;
+ 	}
+ 
++	/* Mark SST connector as disconnected in DP boot-up case */
++	if (msm_dp_mst_get_max_streams(&priv->msm_dp_display) > 1 &&
++	    drm_dp_read_mst_cap(priv->aux, dpcd) == DRM_DP_MST)
++		status = connector_status_disconnected;
++
+ end:
+ 	/*
+ 	 * If we detected the DPRX, leave the controller on so that it doesn't
+-- 
+2.56.1
+

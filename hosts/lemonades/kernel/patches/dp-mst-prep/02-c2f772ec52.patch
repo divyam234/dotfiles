@@ -1,0 +1,24 @@
+From 6ba22179929de49add47cdc651b01171feba0ef8 Mon Sep 17 00:00:00 2001
+From: test <test@local>
+Date: Thu, 17 Dec 2026 19:56:55 +0530
+Subject: [PATCH] dp-prep: 02-c2f772ec52.patch
+
+---
+ drivers/gpu/drm/msm/dp/dp_debug.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/gpu/drm/msm/dp/dp_debug.c b/drivers/gpu/drm/msm/dp/dp_debug.c
+index cf3838fc..00fb1a7b 100644
+--- a/drivers/gpu/drm/msm/dp/dp_debug.c
++++ b/drivers/gpu/drm/msm/dp/dp_debug.c
+@@ -216,6 +216,7 @@ int msm_dp_debug_init(struct device *dev, struct msm_dp_panel *panel,
+ 
+ 	debug->link = link;
+ 	debug->panel = panel;
++	debug->connector = connector;
+ 
+ 	debugfs_create_file("dp_debug", 0444, root,
+ 			debug, &msm_dp_debug_fops);
+-- 
+2.56.1
+

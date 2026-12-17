@@ -1,0 +1,29 @@
+From 20adccaf0a45b2da7a335b4c214f4cd28fc82b55 Mon Sep 17 00:00:00 2001
+From: test <test@local>
+Date: Thu, 17 Dec 2026 19:58:07 +0530
+Subject: [PATCH] mst-v10:
+ 20-drm-bridge-connector-avoid-detect-based-HPD-notifica.patch
+
+---
+ drivers/gpu/drm/display/drm_bridge_connector.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/display/drm_bridge_connector.c b/drivers/gpu/drm/display/drm_bridge_connector.c
+index c485741b..ebd17615 100644
+--- a/drivers/gpu/drm/display/drm_bridge_connector.c
++++ b/drivers/gpu/drm/display/drm_bridge_connector.c
+@@ -237,7 +237,10 @@ drm_bridge_connector_detect(struct drm_connector *connector, bool force)
+ 		if (hdmi)
+ 			drm_atomic_helper_connector_hdmi_hotplug(connector, status);
+ 
+-		drm_bridge_connector_hpd_notify(connector, status, DRM_CONNECTOR_NO_EXTRA_STATUS);
++		if (connector->connector_type != DRM_MODE_CONNECTOR_DisplayPort ||
++		    !bridge_connector->bridge_hpd)
++			drm_bridge_connector_hpd_notify(connector, status,
++							DRM_CONNECTOR_NO_EXTRA_STATUS);
+ 	} else {
+ 		switch (connector->connector_type) {
+ 		case DRM_MODE_CONNECTOR_DPI:
+-- 
+2.56.1
+

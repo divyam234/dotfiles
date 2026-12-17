@@ -1,8 +1,17 @@
+From 539d54e0d87e7e3ca2bb05b2002463e58d433b5c Mon Sep 17 00:00:00 2001
+From: test <test@local>
+Date: Thu, 17 Dec 2026 19:59:03 +0530
 Subject: [PATCH] typec: complete mux before reporting HPD
 
+---
+ drivers/usb/typec/altmodes/displayport.c | 38 ++++++++++++++++++++----
+ 1 file changed, 32 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/usb/typec/altmodes/displayport.c b/drivers/usb/typec/altmodes/displayport.c
+index fcbb7350..c74a9ee7 100644
 --- a/drivers/usb/typec/altmodes/displayport.c
 +++ b/drivers/usb/typec/altmodes/displayport.c
-@@ -232,9 +232,18 @@
+@@ -232,11 +232,20 @@ static int dp_altmode_status_update(struct dp_altmode *dp)
  				dp->pending_irq_hpd = true;
  		}
  	} else {
@@ -13,15 +22,17 @@ Subject: [PATCH] typec: complete mux before reporting HPD
 +				return ret;
 +		}
 +		hpd = hpd && configured;
- 		drm_connector_oob_hotplug_event(dp->connector_fwnode,
- 						hpd ? connector_status_connected :
- 						      connector_status_disconnected);
+ 		drm_connector_dp_oob_status(dp->connector_fwnode,
+ 					    hpd ? connector_status_connected :
+ 						  connector_status_disconnected,
+ 					    (hpd && irq_hpd) ? DRM_CONNECTOR_DP_IRQ_HPD :
+ 							       DRM_CONNECTOR_NO_EXTRA_STATUS);
 +		dp->pending_hpd = false;
 +		dp->pending_irq_hpd = false;
  		dp->hpd = hpd;
  		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
  		if (hpd && irq_hpd) {
-@@ -248,6 +257,13 @@
+@@ -250,6 +259,13 @@ static int dp_altmode_status_update(struct dp_altmode *dp)
  
  static int dp_altmode_configured(struct dp_altmode *dp)
  {
@@ -35,24 +46,29 @@ Subject: [PATCH] typec: complete mux before reporting HPD
  	sysfs_notify(&dp->alt->dev.kobj, "displayport", "configuration");
  	sysfs_notify(&dp->alt->dev.kobj, "displayport", "pin_assignment");
  	/*
-@@ -255,19 +271,28 @@
+@@ -257,22 +273,32 @@ static int dp_altmode_configured(struct dp_altmode *dp)
  	 * DisplayPort driver that it is connected, then we wait until
  	 * configuration is complete to signal HPD.
  	 */
 -	if (dp->pending_hpd) {
 +	if (!DP_CONF_GET_PIN_ASSIGN(dp->data.conf)) {
 +		if (dp->hpd)
-+			drm_connector_oob_hotplug_event(dp->connector_fwnode,
-+							connector_status_disconnected);
++			drm_connector_dp_oob_status(dp->connector_fwnode,
++						    connector_status_disconnected,
++						    DRM_CONNECTOR_NO_EXTRA_STATUS);
 +		dp->hpd = false;
 +		dp->pending_hpd = false;
 +		dp->pending_irq_hpd = false;
 +		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
 +	} else if (dp->pending_hpd) {
- 		drm_connector_oob_hotplug_event(dp->connector_fwnode,
--						connector_status_connected);
-+						dp->hpd ? connector_status_connected :
-+							  connector_status_disconnected);
+ 		drm_connector_dp_oob_status(dp->connector_fwnode,
+-					    connector_status_connected,
+-						dp->pending_irq_hpd ?
++					    dp->hpd ? connector_status_connected :
++						      connector_status_disconnected,
++					    (dp->hpd && dp->pending_irq_hpd) ?
+ 						DRM_CONNECTOR_DP_IRQ_HPD :
+ 						DRM_CONNECTOR_NO_EXTRA_STATUS);
  		sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
  		dp->pending_hpd = false;
 -		if (dp->pending_irq_hpd) {
@@ -60,15 +76,15 @@ Subject: [PATCH] typec: complete mux before reporting HPD
  			dp->irq_hpd_count++;
  			sysfs_notify(&dp->alt->dev.kobj, "displayport", "irq_hpd");
 -			dp->pending_irq_hpd = false;
--		}
--	}
--
--	return dp_altmode_notify(dp);
-+		}
+ 		}
 +		dp->pending_irq_hpd = false;
-+	}
-+
+ 	}
+ 
+-	return dp_altmode_notify(dp);
 +	return 0;
  }
  
  static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
+-- 
+2.56.1
+
