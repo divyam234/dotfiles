@@ -19,6 +19,7 @@
       }:
       let
         backupName = host.hostName;
+        hasPostgres = config.virtualisation.quadlet.containers ? postgres;
         postgresDumpDir = "/var/backup/postgres";
       in
       {
@@ -26,18 +27,18 @@
           initialize = true;
           paths = [
             containers.dataRoot
-            postgresDumpDir
-          ];
+          ]
+          ++ lib.optional hasPostgres postgresDumpDir;
           # Live PGDATA is crash-unsafe to back up raw and duplicates the
           # pg_dumpall dump above; skip it to save ~2G per snapshot.
           exclude = [
-            "${containers.dataRoot}/postgres"
             "*.log"
-          ];
+          ]
+          ++ lib.optional hasPostgres "${containers.dataRoot}/postgres";
           passwordFile = secrets.restic.password.path;
           repositoryFile = secrets.restic.repository.path;
           rcloneConfigFile = secrets.restic.rclone_conf.path;
-          backupPrepareCommand = ''
+          backupPrepareCommand = lib.mkIf hasPostgres ''
             set -Eeuo pipefail
 
             dump_file=${postgresDumpDir}/postgres.sql

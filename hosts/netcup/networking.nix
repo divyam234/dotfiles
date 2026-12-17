@@ -27,21 +27,5 @@ _:
       address = "fe80::1";
       interface = "eth0";
     };
-
-    nftables = {
-      enable = true;
-      tables.container-ingress = {
-        family = "inet";
-        content = ''
-          chain forward {
-            type filter hook forward priority -10; policy accept;
-
-            iifname "eth0" ct status dnat tcp dport { 80, 443 } accept
-            iifname "eth0" ct status dnat udp dport 443 accept
-            iifname "eth0" ct status dnat drop
-          }
-        '';
-      };
-    };
   };
 }

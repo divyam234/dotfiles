@@ -38,17 +38,14 @@
     in
     {
       virtualisation.quadlet.containers.gost = {
+        dependsOn = [ gluetun ];
         containerConfig = {
           image = "docker.io/gogost/gost:latest";
           networks = [ "container:gluetun" ];
           environments.GOST_LOGGER_LEVEL = "error";
           volumes = [ "${gostConfig}:/etc/gost/gost.yaml:ro" ];
         };
-        unitConfig = {
-          After = [ gluetun ];
-          Requires = [ gluetun ];
-          PartOf = [ gluetun ];
-        };
+        unitConfig.PartOf = [ gluetun ];
       };
     };
 }

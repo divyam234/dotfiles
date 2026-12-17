@@ -138,9 +138,13 @@ assert
       type = "A";
     }
   ];
-assert lib.hasInfix ''iifname "eth0" ct status dnat tcp dport { 80, 443 } accept'' containerIngress;
-assert lib.hasInfix ''iifname "eth0" ct status dnat udp dport 443 accept'' containerIngress;
-assert lib.hasInfix ''iifname "eth0" ct status dnat drop'' containerIngress;
+assert lib.hasInfix
+  ''iifname != "tailscale0" oifname "br-svc" ct status dnat tcp dport { 80, 443 } accept''
+  containerIngress;
+assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat udp dport 443 accept''
+  containerIngress;
+assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat drop''
+  containerIngress;
 assert camofox.image == "ghcr.io/tgdrive/camofox-browser:latest";
 assert camofox.publishPorts == [ "9377:9377" ];
 assert !(camofox.environments ? CAMOFOX_VNC_SOCKET);

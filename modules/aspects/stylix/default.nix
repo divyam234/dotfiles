@@ -33,6 +33,7 @@
 
       stylix = {
         enable = true;
+        enableReleaseChecks = false;
         polarity = "dark";
         base16Scheme = ./nord.yaml;
         image = ../../../theme/wallpaper.png;
@@ -66,6 +67,7 @@
 
         stylix = {
           enable = true;
+          enableReleaseChecks = false;
           polarity = "dark";
           base16Scheme = ./nord.yaml;
           image = ../../../theme/wallpaper.png;

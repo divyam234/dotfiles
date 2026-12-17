@@ -15,7 +15,7 @@
       cloudflare-dns
     ];
 
-    nixos = { containers, ... }: {
+    nixos = {
       imports = [
         ./hardware.nix
         ./storage.nix
@@ -30,19 +30,6 @@
       systemd.services.teldrive = {
         after = [ "pgdog.service" ];
         wants = [ "pgdog.service" ];
-      };
-
-      networking.nftables.tables.container-ingress = {
-        family = "inet";
-        content = ''
-          chain forward {
-            type filter hook forward priority -10; policy accept;
-
-            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } accept
-            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 accept
-            iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat drop
-          }
-        '';
       };
     };
   };

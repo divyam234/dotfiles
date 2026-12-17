@@ -2,7 +2,7 @@
 {
   den.aspects = {
     security-base = {
-      nixos = _: {
+      nixos = {
         security = {
           pki.certificateFiles = [ ./certificates/adguard.pem ];
           rtkit.enable = true;

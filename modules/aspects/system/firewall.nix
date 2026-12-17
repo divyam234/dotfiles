@@ -1,7 +1,7 @@
 { den, ... }:
 {
   den.aspects.firewall = {
-    nixos = _: {
+    nixos = {
       networking.firewall = {
         enable = true;
         allowedTCPPorts = [

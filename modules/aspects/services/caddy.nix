@@ -141,6 +141,19 @@
             inherit global routes;
           };
 
+          networking.nftables.tables.container-ingress = {
+            family = "inet";
+            content = ''
+              chain forward {
+                type filter hook forward priority -10; policy accept;
+
+                iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } accept
+                iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 accept
+                iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat drop
+              }
+            '';
+          };
+
           systemd.services.caddy.restartTriggers = [
             config.environment.etc."caddy/Caddyfile".source
           ];
