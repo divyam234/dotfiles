@@ -5,7 +5,8 @@ let
       pkgs,
       databases,
       general ? { },
-      unitConfig,
+      dependsOn ? [ ],
+      unitConfig ? { },
     }:
     let
       toml = pkgs.formats.toml { };
@@ -23,13 +24,12 @@ let
       };
     in
     {
+      inherit dependsOn unitConfig;
       containerConfig = {
         image = "ghcr.io/pgdogdev/pgdog";
-        networkAliases = [ "pgdog" ];
         publishPorts = [ "6432:6432" ];
         volumes = [ "${pgdogConfigFile}:/pgdog/pgdog.toml:ro" ];
       };
-      inherit unitConfig;
       serviceConfig = {
         MemoryMax = "512M";
         CPUQuota = "100%";
@@ -86,17 +86,11 @@ in
 
       nixos =
         { config, pkgs, ... }:
-        let
-          postgres = config.virtualisation.quadlet.containers.postgres.ref;
-        in
         {
           virtualisation.quadlet.containers.pgdog = mkPgdog {
             inherit pkgs;
             databases = [ (database "postgres" "primary") ];
-            unitConfig = {
-              After = [ postgres ];
-              Requires = [ postgres ];
-            };
+            dependsOn = [ config.virtualisation.quadlet.containers.postgres.ref ];
           };
         };
     };

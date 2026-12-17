@@ -13,7 +13,7 @@
     };
   };
 
-  den.aspects.postgres = _: {
+  den.aspects.postgres = {
     nixosSecrets = [
       "postgres/user"
       "postgres/password"
@@ -57,9 +57,15 @@
             POSTGRES_PASSWORD = secrets.postgres.password;
             POSTGRES_REPLICATION_PASSWORD = secrets.postgres.replication_password;
           };
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/postgres";
+              owner = "999";
+              group = "999";
+            }
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/postgres:18";
-            networkAliases = [ "postgres" ];
             publishPorts = [ "5432:5432" ];
             # Preserve the custom image's default server options.
             exec = [
@@ -89,7 +95,6 @@
             healthCmd = "pg_isready -U $POSTGRES_USER -d postgres || exit 1";
           };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o 999 -g 999 ${containers.dataRoot}/postgres";
             MemoryMax = "2G";
             CPUQuota = "200%";
           };

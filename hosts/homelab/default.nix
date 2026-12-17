@@ -1,9 +1,9 @@
 { den, ... }:
 {
   den.aspects.homelab = {
-    includes = [
-      den.aspects.infra-host
-      den.aspects.audio
+    includes = with den.aspects; [
+      infra-host
+      audio
     ];
     nixos =
       { ... }:
@@ -32,7 +32,6 @@
           ];
         };
         facter.reportPath = ./facter.json;
-        system.stateVersion = "26.05";
       };
   };
 }

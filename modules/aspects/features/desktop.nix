@@ -1,23 +1,23 @@
 { den, ... }:
 {
   den.aspects.desktop = { user, ... }: {
-    includes = [
-      den.aspects.development
-      den.aspects.audio
-      den.aspects.fonts
-      den.aspects.portals
-      den.aspects.desktop-apps
-      den.aspects.gnome-apps
-      den.aspects.brave
-      den.aspects.niri
-      den.aspects.noctalia-greeter
-      den.aspects.noctalia
-      den.aspects.luciole
-      den.aspects.ghostty
-      den.aspects.zed
-      den.aspects.tern
-      den.aspects.sublime
-      den.aspects.nordvpn
+    includes = with den.aspects; [
+      development
+      audio
+      fonts
+      portals
+      desktop-apps
+      gnome-apps
+      brave
+      niri
+      noctalia-greeter
+      noctalia
+      luciole
+      ghostty
+      zed
+      tern
+      sublime
+      nordvpn
     ];
 
     nixos =

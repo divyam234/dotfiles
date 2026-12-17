@@ -6,16 +6,20 @@
     nixos =
       {
         containers,
-        pkgs,
         secrets,
         ...
       }:
       {
         virtualisation.quadlet.containers.gluetun = {
           secretEnvironment.WIREGUARD_PRIVATE_KEY = secrets.nordvpn.private_key;
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/gluetun";
+              owner = user.userName;
+            }
+          ];
           containerConfig = {
             image = "docker.io/qmcgaw/gluetun";
-            networkAliases = [ "gluetun" ];
             environments = {
               VPN_SERVICE_PROVIDER = "nordvpn";
               VPN_TYPE = "wireguard";
@@ -35,9 +39,6 @@
               "1081:1081"
             ];
             volumes = [ "${containers.dataRoot}/gluetun:/gluetun" ];
-          };
-          serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o ${user.userName} -g users ${containers.dataRoot}/gluetun";
           };
         };
       };

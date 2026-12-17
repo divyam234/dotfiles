@@ -1,18 +1,18 @@
 { den, ... }:
 {
   den.aspects = {
-    common.includes = [
-      den.aspects.shell-environment
-      den.aspects.host-utilities
-      den.aspects.network-performance
-      den.aspects.nix
+    common.includes = with den.aspects; [
+      shell-environment
+      host-utilities
+      network-performance
+      nix
     ];
 
-    shell-environment.includes = [
-      den.aspects.fish
-      den.aspects.git
-      den.aspects.ssh
-      den.aspects.starship
+    shell-environment.includes = with den.aspects; [
+      fish
+      git
+      ssh
+      starship
     ];
 
     network-performance.nixos = {

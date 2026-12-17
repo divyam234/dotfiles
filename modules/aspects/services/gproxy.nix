@@ -20,13 +20,9 @@
       {
         config,
         containers,
-        pkgs,
         secrets,
         ...
       }:
-      let
-        quadlet = config.virtualisation.quadlet;
-      in
       {
         virtualisation.quadlet.containers.gproxy = {
           secretEnvironment = {
@@ -34,9 +30,19 @@
             GPROXY_ADMIN_PASSWORD = secrets.gproxy.admin_password;
             GPROXY_MASTER_KEY = secrets.gproxy.master_key;
           };
+          dependsOn = [
+            config.virtualisation.quadlet.containers.pgdog.ref
+            "postgres-provision.service"
+          ];
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/gproxy";
+              owner = "1000";
+              group = "100";
+            }
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/gproxy";
-            networkAliases = [ "gproxy" ];
             environments = {
               GPROXY_HOST = "0.0.0.0";
               GPROXY_PORT = "8787";
@@ -45,18 +51,7 @@
             };
             volumes = [ "${containers.dataRoot}/gproxy:/var/lib/gproxy" ];
           };
-          unitConfig = {
-            After = [
-              quadlet.containers.pgdog.ref
-              "postgres-provision.service"
-            ];
-            Requires = [
-              quadlet.containers.pgdog.ref
-              "postgres-provision.service"
-            ];
-          };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o 1000 -g 100 ${containers.dataRoot}/gproxy";
             MemoryMax = "512M";
             CPUQuota = "100%";
           };

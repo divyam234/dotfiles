@@ -1,20 +1,18 @@
 { den, ... }:
 {
   den.aspects.lemonades = {
-    includes = [
-      den.aspects.base
-      den.aspects.home-manager-policy
-      den.aspects.phone
-      den.aspects.desktop
-      den.aspects.security-workstation
-      den.aspects.oci-base
-      den.aspects.container-network
-      den.aspects.teldrive-native
-      den.aspects.postgres-replica
-      den.aspects.pgdog-replica
-      den.aspects.stash-serve
-      den.aspects.caddy
-      den.aspects.cloudflare-dns
+    includes = with den.aspects; [
+      base
+      phone
+      desktop
+      security-workstation
+      oci-base
+      teldrive-native
+      postgres-replica
+      pgdog-replica
+      stash-serve
+      caddy
+      cloudflare-dns
     ];
 
     nixos = { containers, ... }: {
@@ -27,9 +25,7 @@
         ./desktop.nix
       ];
 
-      system.stateVersion = "26.05";
       zramSwap.algorithm = "lz4";
-      users.users.bhunter.linger = true;
 
       systemd.services.teldrive = {
         after = [ "pgdog.service" ];

@@ -1,13 +1,11 @@
 { den, ... }:
 {
   den.aspects.laptop = {
-    includes = [
-      den.aspects.base
-      den.aspects.workstation
-      den.aspects.home-manager-policy
-      den.aspects.btrfs
-      den.aspects.oci-base
-      den.aspects.container-network
+    includes = with den.aspects; [
+      base
+      workstation
+      btrfs
+      oci-base
     ];
 
     nixos = {
@@ -33,7 +31,6 @@
           "noatime"
         ];
       };
-      system.stateVersion = "26.05";
     };
 
     homeManager = { pkgs, ... }: {

@@ -1,6 +1,6 @@
 { den, ... }:
 {
-  den.aspects.mtproxy = _: {
+  den.aspects.mtproxy = {
     nixosSecrets = [ "mtproxy/secret" ];
 
     nixos =
@@ -13,7 +13,6 @@
           secretEnvironment.SECRET = secrets.mtproxy.secret;
           containerConfig = {
             image = "ghcr.io/teleproxy/teleproxy:latest";
-            networkAliases = [ "mtproxy" ];
             publishPorts = [ "8670:443" ];
             environments = {
               DIRECT_MODE = "true";

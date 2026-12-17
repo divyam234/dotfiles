@@ -2,9 +2,9 @@
 {
   den.aspects.container-network = {
     nixos =
-      { pkgs, ... }:
+      { containers, pkgs, ... }:
       let
-        networkName = "svc";
+        inherit (containers) networkName;
       in
       {
         virtualisation.quadlet.networks.${networkName} = {

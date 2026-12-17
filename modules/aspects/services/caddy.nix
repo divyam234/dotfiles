@@ -36,7 +36,6 @@
         lib,
         dotfiles,
         host,
-        pkgs,
         secrets,
         ...
       }:
@@ -148,9 +147,19 @@
 
           virtualisation.quadlet.containers.caddy = {
             secretEnvironment.CLOUDFLARE_API_TOKEN = secrets.cloudflare.api_token;
+            ensureDirs =
+              map
+                (path: {
+                  inherit path;
+                  owner = user.userName;
+                })
+                [
+                  "${containers.dataRoot}/caddy"
+                  "${containers.dataRoot}/caddy-config"
+                  cacheDir
+                ];
             containerConfig = {
               image = "ghcr.io/tgdrive/caddy";
-              networkAliases = [ "caddy" ];
               publishPorts = [
                 "80:80"
                 "443:443"
@@ -165,7 +174,6 @@
             };
             unitConfig.RequiresMountsFor = [ cacheDir ];
             serviceConfig = {
-              ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o ${user.userName} -g users ${containers.dataRoot}/caddy ${containers.dataRoot}/caddy-config ${cacheDir}";
               MemoryMax = "2G";
               CPUQuota = "100%";
             };

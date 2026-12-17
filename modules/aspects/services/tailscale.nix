@@ -1,26 +1,40 @@
 { den, ... }:
 {
   den.schema.host =
-    { lib, ... }:
+    { config, lib, ... }:
+    let
+      hostConfig = config;
+    in
     {
       options.tailscale = lib.mkOption {
-        type = lib.types.submodule {
-          options.autoconnect = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
-            description = "Authenticate automatically using the configured SOPS OAuth client secret.";
-          };
-          options.exitNode = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = "Advertise this host as a Tailscale exit node.";
-          };
-          options.dnsSuffix = lib.mkOption {
-            type = lib.types.str;
-            default = "tail69fe7a.ts.net";
-            description = "MagicDNS suffix of this tailnet; a host's full MagicDNS name is <host>.${"$"}{dnsSuffix}. Short names are shadowed by the /etc/hosts self-entry inside containers.";
-          };
-        };
+        type = lib.types.submodule (
+          { config, ... }:
+          {
+            options = {
+              autoconnect = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = "Authenticate automatically using the configured SOPS OAuth client secret.";
+              };
+              exitNode = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = "Advertise this host as a Tailscale exit node.";
+              };
+              dnsSuffix = lib.mkOption {
+                type = lib.types.str;
+                default = "tail69fe7a.ts.net";
+                description = "MagicDNS suffix of this tailnet; a host's full MagicDNS name is <host>.${"$"}{dnsSuffix}. Short names are shadowed by the /etc/hosts self-entry inside containers.";
+              };
+              fqdn = lib.mkOption {
+                type = lib.types.str;
+                readOnly = true;
+                default = "${hostConfig.name}.${config.dnsSuffix}";
+                description = "Full MagicDNS hostname for this host on the tailnet.";
+              };
+            };
+          }
+        );
         default = { };
         description = "Host-specific Tailscale settings.";
       };

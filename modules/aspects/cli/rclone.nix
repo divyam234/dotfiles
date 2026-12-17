@@ -8,14 +8,14 @@
 
     homeManager =
       {
+        host,
         lib,
         pkgs,
         secrets,
-        postgresProxyHost,
         ...
       }:
       let
-        endpoint = "${postgresProxyHost}:6432/postgres?schema=rclone&init_schema=false";
+        endpoint = "${host.postgres.proxyHost}:6432/postgres?schema=rclone&init_schema=false";
         rclone = pkgs.writeShellScriptBin "rclone" ''
           # Commands that never touch the config backend run without it, so
           # they stay instant and work while the tailnet is down.

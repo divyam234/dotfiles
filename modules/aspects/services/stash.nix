@@ -37,7 +37,6 @@
             {
               config,
               containers,
-              pkgs,
               secrets,
               ...
             }:
@@ -53,10 +52,22 @@
                   STASH_SECRET_KEY = secrets.stash.secret_key;
                   RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false";
                 };
+                dependsOn = [ config.virtualisation.quadlet.containers.pgdog.ref ];
+                ensureDirs =
+                  map
+                    (path: {
+                      inherit path;
+                      owner = "1000";
+                      group = "100";
+                    })
+                    [
+                      cacheDir
+                      "${cacheDir}/images"
+                      "${cacheDir}/rclone"
+                    ];
                 containerConfig = {
                   image = "ghcr.io/elevatedai/stash:latest";
                   exec = [ "serve" ];
-                  networkAliases = [ "stash" ];
                   # Match rclone-webdav VFS settings, plus an explicit size cap.
                   environments = {
                     RCLONE_VFS_CACHE_MODE = "full";
@@ -64,7 +75,7 @@
                     RCLONE_VFS_CACHE_MAX_AGE = "8670h";
                     RCLONE_DIR_CACHE_TIME = "24h";
                     RCLONE_VFS_READ_AHEAD = "384Mi";
-                    RCLONE_TELDRIVE_API_HOST = "http://${host.name}.${host.tailscale.dnsSuffix}:8090";
+                    RCLONE_TELDRIVE_API_HOST = "http://${host.tailscale.fqdn}:8090";
                     RCLONE_POLL_INTERVAL = "1s";
                   };
                   volumes = [
@@ -72,14 +83,7 @@
                     "${cacheDir}/rclone:/home/nonroot/.cache/rclone"
                   ];
                 };
-                unitConfig = {
-                  After = [ config.virtualisation.quadlet.containers.pgdog.ref ];
-                  Requires = [ config.virtualisation.quadlet.containers.pgdog.ref ];
-                  RequiresMountsFor = [ cacheDir ];
-                };
-                serviceConfig.ExecStartPre =
-                  "${pkgs.coreutils}/bin/install -d -m 0750 -o 1000 -g 100 "
-                  + "${cacheDir} ${cacheDir}/images ${cacheDir}/rclone";
+                unitConfig.RequiresMountsFor = [ cacheDir ];
               };
             };
         };
@@ -98,17 +102,11 @@
             {
               config,
               containers,
-              pkgs,
               secrets,
               ...
             }:
             let
               downloadsDir = "${config.users.users.${user.userName}.home}/downloads";
-              dependencies = [
-                config.virtualisation.quadlet.containers.pgdog.ref
-                "postgres-provision.service"
-                config.virtualisation.quadlet.containers.camofox-browser.ref
-              ];
             in
             {
               virtualisation.quadlet.containers.stash-worker = {
@@ -118,24 +116,29 @@
                   RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false";
                   STASH_CAMOFOX_API_KEY = secrets.camofox.api_key;
                 };
+                dependsOn = [
+                  config.virtualisation.quadlet.containers.pgdog.ref
+                  "postgres-provision.service"
+                  config.virtualisation.quadlet.containers.camofox-browser.ref
+                ];
+                ensureDirs = [
+                  {
+                    path = downloadsDir;
+                    owner = "1000";
+                    group = "100";
+                  }
+                ];
                 containerConfig = {
                   image = "ghcr.io/elevatedai/stash:latest";
                   exec = [ "worker" ];
-                  networkAliases = [ "stash-worker" ];
                   environments = {
                     STASH_CAMOFOX_URL = "http://camofox-browser:9377";
-                    STASH_EMBEDDING_URL = "http://${host.name}.${host.tailscale.dnsSuffix}:8081/v1";
+                    STASH_EMBEDDING_URL = "http://${host.tailscale.fqdn}:8081/v1";
                   };
                   volumes = [
                     "${downloadsDir}:/downloads"
                   ];
                 };
-                unitConfig = {
-                  After = dependencies;
-                  Requires = dependencies;
-                };
-                serviceConfig.ExecStartPre =
-                  "${pkgs.coreutils}/bin/install -d -m 0750 -o 1000 -g 100 " + downloadsDir;
               };
 
               networking.firewall.interfaces."br-${containers.networkName}".allowedTCPPorts = [ 8081 ];

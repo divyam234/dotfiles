@@ -28,10 +28,9 @@ in
 {
   den.aspects = {
     oci-service = {
-      includes = [
-        den.aspects.oci-base
-        den.aspects.container-network
-        den.aspects.container-auto-update
+      includes = with den.aspects; [
+        oci-base
+        container-auto-update
       ];
     };
 
@@ -117,13 +116,17 @@ in
     };
 
     oci-base = {
-      includes = [ den.aspects.oci-runtime ];
+      includes = with den.aspects; [
+        oci-runtime
+        container-network
+      ];
 
       nixos =
         {
           config,
           containers,
           lib,
+          pkgs,
           ...
         }:
         let
@@ -140,17 +143,52 @@ in
             type = lib.types.attrsOf (
               lib.types.submodule (
                 { name, config, ... }: {
-                  options.secretEnvironment = lib.mkOption {
-                    # Template names must not force placeholders: SOPS itself
-                    # enables placeholders only once a template exists.
-                    type = lib.types.lazyAttrsOf secretValue;
-                    default = { };
-                    description = ''
-                      Single-line secret environment values, including catalog secret
-                      objects and strings containing SOPS placeholders. Generates a
-                      private env file and restarts this container when it changes
-                      during SOPS activation. Keep catalog declarations in nixosSecrets.
-                    '';
+                  options = {
+                    secretEnvironment = lib.mkOption {
+                      # Template names must not force placeholders: SOPS itself
+                      # enables placeholders only once a template exists.
+                      type = lib.types.lazyAttrsOf secretValue;
+                      default = { };
+                      description = ''
+                        Single-line secret environment values, including catalog secret
+                        objects and strings containing SOPS placeholders. Generates a
+                        private env file and restarts this container when it changes
+                        during SOPS activation. Keep catalog declarations in nixosSecrets.
+                      '';
+                    };
+                    dependsOn = lib.mkOption {
+                      type = lib.types.listOf lib.types.str;
+                      default = [ ];
+                      description = "Systemd units added to both unitConfig.After and unitConfig.Requires.";
+                    };
+                    ensureDirs = lib.mkOption {
+                      type = lib.types.listOf (
+                        lib.types.submodule {
+                          options = {
+                            path = lib.mkOption {
+                              type = lib.types.str;
+                              description = "Host directory created before the container starts.";
+                            };
+                            owner = lib.mkOption {
+                              type = lib.types.str;
+                              description = "Directory owner (username or numeric UID).";
+                            };
+                            group = lib.mkOption {
+                              type = lib.types.str;
+                              default = "users";
+                              description = "Directory group (group name or numeric GID).";
+                            };
+                            mode = lib.mkOption {
+                              type = lib.types.str;
+                              default = "0750";
+                              description = "Directory permissions mode.";
+                            };
+                          };
+                        }
+                      );
+                      default = [ ];
+                      description = "Directories created via ExecStartPre before the container starts.";
+                    };
                   };
                   config = {
                     autoStart = lib.mkDefault true;
@@ -159,6 +197,9 @@ in
                       networks = lib.mkDefault [
                         rootConfig.virtualisation.quadlet.networks.${containers.networkName}.ref
                       ];
+                      networkAliases = lib.mkIf (
+                        !(lib.any (lib.hasPrefix "container:") config.containerConfig.networks)
+                      ) (lib.mkDefault [ name ]);
                       autoUpdate = lib.mkDefault "registry";
                       stopTimeout = lib.mkDefault 60;
                       environmentFiles = lib.mkIf (config.secretEnvironment != { }) [
@@ -170,11 +211,23 @@ in
                       RestartSec = lib.mkDefault "10s";
                       NoNewPrivileges = lib.mkDefault true;
                       TimeoutStopSec = lib.mkDefault "70s";
+                      ExecStartPre = lib.mkIf (config.ensureDirs != [ ]) (
+                        map (
+                          dir:
+                          "${pkgs.coreutils}/bin/install -d -m ${dir.mode} -o ${dir.owner} -g ${dir.group} ${lib.escapeShellArg dir.path}"
+                        ) config.ensureDirs
+                      );
                     };
-                    unitConfig = lib.mkIf (config.secretEnvironment != { } && rootConfig.sops.useSystemdActivation) {
-                      After = [ "sops-install-secrets.service" ];
-                      Requires = [ "sops-install-secrets.service" ];
-                    };
+                    unitConfig = lib.mkMerge [
+                      (lib.mkIf (config.dependsOn != [ ]) {
+                        After = config.dependsOn;
+                        Requires = config.dependsOn;
+                      })
+                      (lib.mkIf (config.secretEnvironment != { } && rootConfig.sops.useSystemdActivation) {
+                        After = [ "sops-install-secrets.service" ];
+                        Requires = [ "sops-install-secrets.service" ];
+                      })
+                    ];
                   };
                 }
               )

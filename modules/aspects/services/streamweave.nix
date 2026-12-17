@@ -36,13 +36,9 @@
             MASTER_KEY = secrets.streamweave.master_key;
             ADMIN_TOKEN = secrets.streamweave.admin_token;
           };
+          dependsOn = [ config.virtualisation.quadlet.containers.pgdog.ref ];
           containerConfig = {
             inherit image;
-            networkAliases = [ "streamweave" ];
-          };
-          unitConfig = {
-            After = [ config.virtualisation.quadlet.containers.pgdog.ref ];
-            Requires = [ config.virtualisation.quadlet.containers.pgdog.ref ];
           };
           serviceConfig = {
             MemoryMax = "1G";

@@ -54,19 +54,9 @@ in
     };
 
     schema = {
-      host.includes = [ den.batteries.user-aspects ];
-
-      home.includes = [
-        (
-          { home, ... }:
-          {
-            homeManager =
-              { pkgs, ... }:
-              {
-                nix.package = pkgs.nix;
-              };
-          }
-        )
+      host.includes = [
+        den.batteries.user-aspects
+        den.aspects.home-manager-policy
       ];
 
       user = {
@@ -75,42 +65,6 @@ in
         ];
 
         config.classes = lib.mkDefault [ "homeManager" ];
-        options = {
-          authorizedKeys = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-            description = "SSH public keys added to authorized_keys for this user.";
-          };
-          email = lib.mkOption {
-            type = lib.types.str;
-            default = "bhunter@localhost";
-            description = "Primary email address used by Git.";
-          };
-          fullName = lib.mkOption {
-            type = lib.types.str;
-            default = "Bhunter";
-            description = "Account display name.";
-          };
-          gitName = lib.mkOption {
-            type = lib.types.str;
-            default = "Bhunter";
-            description = "Author name used by Git.";
-          };
-          signingKey = lib.mkOption {
-            type = lib.types.str;
-            default = ".ssh/id_ed25519.pub";
-            description = "SSH public key path used for Git commit signing (relative to home or absolute; ~ is not reliably expanded for SSH signing).";
-          };
-          signingPublicKey = lib.mkOption {
-            type = lib.types.str;
-            default = "";
-            description = "SSH public key material used for Git commit signing.";
-          };
-          uid = lib.mkOption {
-            type = lib.types.ints.positive;
-            description = "Stable numeric UID used by system and runtime paths.";
-          };
-        };
       };
     };
 
@@ -180,6 +134,7 @@ in
             };
             sops.secrets = secrets.declare (secrets.select nixosSecrets);
             nixpkgs = packagePolicy;
+            system.stateVersion = lib.mkDefault "26.05";
           };
         };
     };

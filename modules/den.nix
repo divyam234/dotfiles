@@ -24,6 +24,4 @@
     ./core/defaults.nix
     (inputs.import-tree.match ".*/(default|entity)\\.nix" ../hosts)
   ];
-
-  _module.args.__findFile = den.lib.__findFile;
 }

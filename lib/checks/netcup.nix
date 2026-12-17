@@ -25,6 +25,10 @@ let
   lemonadesDnsManifest = builtins.fromJSON (
     builtins.readFile lemonades.environment.etc."cloudflare-dns/manifest.json".source
   );
+  lemonadesHome = lemonades.home-manager.users.${userName};
+  lemonadesRclone = lib.findFirst (
+    pkg: (pkg.pname or pkg.name) == "rclone"
+  ) (throw "lemonades is missing rclone package") lemonadesHome.home.packages;
   primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
 in
 assert builtins.hasAttr userName netcup.home-manager.users;
@@ -95,7 +99,7 @@ assert !(lemonades.systemd.services ? postgres-provision);
 assert !(lemonades.virtualisation.quadlet.containers ? postgres);
 assert lib.hasInfix "@lemonades:6432/postgres" lemonades.sops.templates."teldrive.env".content;
 assert lemonades.services.teldrive.settings.http.address == "0.0.0.0:8090";
-assert lemonades.home-manager.extraSpecialArgs.postgresProxyHost == "lemonades";
+assert lib.hasInfix "@lemonades:6432/postgres" lemonadesRclone.text;
 assert builtins.elem "pgdog.service" lemonades.systemd.services.teldrive.after;
 assert
   lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.publishPorts == [ "6432:6432" ];
@@ -112,7 +116,9 @@ assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
 assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
 assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
 assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
-assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://lemonades.tail69fe7a.ts.net:8090";
+assert
+  stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST
+  == "http://lemonades.tail69fe7a.ts.net:8090";
 assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"

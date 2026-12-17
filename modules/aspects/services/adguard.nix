@@ -5,15 +5,17 @@
       {
         config,
         containers,
-        pkgs,
-        user,
         ...
       }:
-      let
-        quadlet = config.virtualisation.quadlet;
-      in
       {
         virtualisation.quadlet.containers.adguard-cli = {
+          dependsOn = [ config.virtualisation.quadlet.containers.gluetun.ref ];
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/adguard-cli";
+              owner = user.userName;
+            }
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/adguard-cli";
             networks = [ "container:gluetun" ];
@@ -25,12 +27,7 @@
             ];
             volumes = [ "${containers.dataRoot}/adguard-cli:/root/.local/share/adguard-cli" ];
           };
-          unitConfig = {
-            After = [ quadlet.containers.gluetun.ref ];
-            Requires = [ quadlet.containers.gluetun.ref ];
-          };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o ${user.userName} -g users ${containers.dataRoot}/adguard-cli";
             MemoryMax = "512M";
             CPUQuota = "50%";
           };

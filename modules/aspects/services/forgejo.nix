@@ -24,22 +24,24 @@
       {
         config,
         containers,
-        pkgs,
         secrets,
         ...
       }:
-      let
-        quadlet = config.virtualisation.quadlet;
-      in
       {
         virtualisation.quadlet.containers.forgejo = {
           secretEnvironment = {
             FORGEJO__database__USER = secrets.postgres.user;
             FORGEJO__database__PASSWD = secrets.postgres.password;
           };
+          dependsOn = [ config.virtualisation.quadlet.containers.pgdog.ref ];
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/forgejo";
+              owner = user.userName;
+            }
+          ];
           containerConfig = {
             image = "codeberg.org/forgejo/forgejo:16";
-            networkAliases = [ "forgejo" ];
             environments = {
               FORGEJO__database__DB_TYPE = "postgres";
               FORGEJO__database__HOST = "pgdog:6432";
@@ -51,12 +53,7 @@
               # "/etc/localtime:/etc/localtime:ro"
             ];
           };
-          unitConfig = {
-            After = [ quadlet.containers.pgdog.ref ];
-            Requires = [ quadlet.containers.pgdog.ref ];
-          };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o ${user.userName} -g users ${containers.dataRoot}/forgejo";
             MemoryMax = "1G";
             CPUQuota = "150%";
           };

@@ -21,13 +21,6 @@
         secrets,
         ...
       }:
-      let
-        quadlet = config.virtualisation.quadlet;
-        dependencies = [
-          quadlet.containers.postgres.ref
-          "postgres-provision.service"
-        ];
-      in
       {
         virtualisation.quadlet.containers.teldrive = {
           secretEnvironment = {
@@ -36,9 +29,12 @@
             TELDRIVE_SECURITY_DATA_KEY = secrets.teldrive.data_key;
             TELDRIVE_ENCRYPTION_KEYS = "1:${secrets.teldrive.encryption_key}";
           };
+          dependsOn = [
+            config.virtualisation.quadlet.containers.postgres.ref
+            "postgres-provision.service"
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/teldrive:dev";
-            networkAliases = [ "teldrive" ];
             environments = {
               TELDRIVE_HTTP_ADDRESS = "0.0.0.0:8080";
               TELDRIVE_ENCRYPTION_ACTIVE_KEY_VERSION = "1";
@@ -55,10 +51,6 @@
               TELDRIVE_SECURITY_REFRESH_TOKEN_TTL = "8760h";
               TELDRIVE_LOGGING_LOG_FORMAT = "text";
             };
-          };
-          unitConfig = {
-            After = dependencies;
-            Requires = dependencies;
           };
           serviceConfig = {
             MemoryMax = "2G";

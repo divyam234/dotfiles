@@ -12,14 +12,18 @@
     nixos =
       {
         containers,
-        pkgs,
         ...
       }:
       {
         virtualisation.quadlet.containers.siyuan = {
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/siyuan";
+              owner = user.userName;
+            }
+          ];
           containerConfig = {
             image = "docker.io/b3log/siyuan";
-            networkAliases = [ "siyuan" ];
             exec = [
               "serve"
               "--workspace=/siyuan/workspace"
@@ -32,7 +36,6 @@
             volumes = [ "${containers.dataRoot}/siyuan:/siyuan/workspace" ];
           };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o ${user.userName} -g users ${containers.dataRoot}/siyuan";
             MemoryMax = "1G";
             CPUQuota = "100%";
           };

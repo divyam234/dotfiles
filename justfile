@@ -20,9 +20,6 @@ check:
 eval h=host:
     nix eval .#nixosConfigurations.{{ h }}.config.system.build.toplevel.drvPath
 
-eval-hm h=host u="bhunter":
-    nix eval .#nixosConfigurations.{{ h }}.config.home-manager.users.{{ u }}.home.username
-
 show:
     nix flake show
 
@@ -52,9 +49,6 @@ switch h=host:
 
 boot h=host:
     nh os boot . -H {{ h }}
-
-home h=host:
-    nh os switch . -H {{ h }}
 
 iso h=host:
     nix build .#{{ h }}-installer-iso

@@ -73,9 +73,15 @@
             POSTGRES_USER = secrets.postgres.user;
             POSTGRES_REPLICATION_PASSWORD = secrets.postgres.replication_password;
           };
+          ensureDirs = [
+            {
+              path = "${containers.dataRoot}/postgres";
+              owner = "999";
+              group = "999";
+            }
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/postgres:18";
-            networkAliases = [ "postgres-replica" ];
             publishPorts = [ "5432:5432" ];
             environments = {
               PGDATA = "/var/lib/postgresql/18/docker";
@@ -97,7 +103,6 @@
             Wants = [ "tailscale-autoconnect.service" ];
           };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0750 -o 999 -g 999 ${containers.dataRoot}/postgres";
             MemoryMax = "2G";
             CPUQuota = "200%";
           };

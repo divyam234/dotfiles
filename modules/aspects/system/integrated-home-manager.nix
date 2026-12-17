@@ -4,7 +4,7 @@
   ...
 }:
 {
-  den.aspects.home-manager-policy.nixos = { host, ... }: {
+  den.aspects.home-manager-policy.nixos = {
     home-manager = {
       sharedModules = [
         (
@@ -19,7 +19,6 @@
       backupFileExtension = "hm-bak";
       extraSpecialArgs = {
         inherit inputs;
-        postgresProxyHost = host.postgres.proxyHost;
       };
     };
   };

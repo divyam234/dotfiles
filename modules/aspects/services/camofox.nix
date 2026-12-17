@@ -19,7 +19,6 @@
     nixos =
       {
         containers,
-        pkgs,
         secrets,
         ...
       }:
@@ -29,10 +28,17 @@
       {
         virtualisation.quadlet.containers.camofox-browser = {
           secretEnvironment.MCP_CAMOUFOX_API_KEY = secrets.camofox.api_key;
+          ensureDirs = [
+            {
+              path = stateDir;
+              owner = "1000";
+              group = "1000";
+              mode = "0700";
+            }
+          ];
           containerConfig = {
             image = "ghcr.io/tgdrive/camofox-browser:latest";
             healthCmd = "none";
-            networkAliases = [ "camofox-browser" ];
             environments = {
               MCP_CAMOUFOX_HOST = "0.0.0.0";
               MCP_CAMOUFOX_PORT = "9377";
@@ -48,7 +54,6 @@
             podmanArgs = [ "--shm-size=1g" ];
           };
           serviceConfig = {
-            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 -o 1000 -g 1000 ${stateDir}";
             MemoryMax = "4G";
             CPUQuota = "200%";
           };

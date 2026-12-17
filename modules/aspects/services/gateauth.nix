@@ -34,9 +34,9 @@
               SEED_ADMIN_EMAIL = secrets.gateauth.admin_email;
               SEED_ADMIN_PASSWORD = secrets.gateauth.admin_password;
             };
+            dependsOn = [ quadlet.containers.pgdog.ref ];
             containerConfig = {
               image = "ghcr.io/divyam234/gateauth:latest";
-              networkAliases = [ "gateauth" ];
               environments = {
                 NODE_ENV = "production";
                 PORT = "8080";
@@ -54,10 +54,6 @@
                 ALLOW_DEVELOPMENT_MAIL_LOG = "false";
                 SEED_DEFAULT_APPLICATION = "false";
               };
-            };
-            unitConfig = {
-              After = [ quadlet.containers.pgdog.ref ];
-              Requires = [ quadlet.containers.pgdog.ref ];
             };
             serviceConfig = {
               MemoryMax = "1G";

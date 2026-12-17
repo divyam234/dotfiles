@@ -1,12 +1,10 @@
 { den, ... }:
 {
   den.aspects.ideapad = {
-    includes = [
-      den.aspects.base
-      den.aspects.workstation
-      den.aspects.home-manager-policy
-      den.aspects.oci-base
-      den.aspects.container-network
+    includes = with den.aspects; [
+      base
+      workstation
+      oci-base
     ];
 
     nixos =
@@ -53,7 +51,6 @@
         hardware.i2c.enable = true;
 
         networking.useDHCP = lib.mkDefault true;
-        system.stateVersion = "26.05";
       };
   };
 }
