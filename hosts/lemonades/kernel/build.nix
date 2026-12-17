@@ -358,6 +358,15 @@ let
     # Obvious screen console: virtual terminals plus DRM fbdev emulation, so the
     # RAM image's shell and kernel log are visible on the panel without a UART.
     DRM_FBDEV_EMULATION = yes;
+
+    # Desktop responsiveness: 1000 Hz tickless idle and utilization clamping for
+    # big.LITTLE scheduling (keep interactive compositor/browser work on A77 cores).
+    HZ_PERIODIC = no;
+    NO_HZ_IDLE = yes;
+    HZ_250 = no;
+    HZ_1000 = yes;
+    UCLAMP_TASK = yes;
+    UCLAMP_TASK_GROUP = yes;
   };
 
 in
