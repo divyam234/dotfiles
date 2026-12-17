@@ -1,7 +1,12 @@
 { den, ... }:
 {
   den.aspects.codeforge = { host, ... }: {
-    homeSecrets = [ "codeforge/token" ];
+    homeSecrets = [
+      "codeforge/token"
+      "codeforge/gemini_client_id"
+      "codeforge/gemini_client_secret"
+      "codeforge/gemini_redirect_uri"
+    ];
 
     caddyRoutes = {
       codeforge = {
@@ -30,6 +35,9 @@
           mode = "0400";
           content = ''
             CODEFORGE_API_KEY=${secrets.codeforge.token}
+            CODEFORGE_GEMINI_CLIENT_ID=${secrets.codeforge.gemini_client_id}
+            CODEFORGE_GEMINI_CLIENT_SECRET=${secrets.codeforge.gemini_client_secret}
+            CODEFORGE_GEMINI_REDIRECT_URI=${secrets.codeforge.gemini_redirect_uri}
           '';
         };
 

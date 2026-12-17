@@ -72,6 +72,9 @@ let
   ];
   expectedNetcupHome = [
     "camofox/api_key"
+    "codeforge/gemini_client_id"
+    "codeforge/gemini_client_secret"
+    "codeforge/gemini_redirect_uri"
     "codeforge/token"
     "github/token"
     "openai/api_key"
