@@ -61,6 +61,7 @@ mst-v10/30-drm-msm-dp-suspend-and-resume-the-MST-topology-acros.patch
 mst-v10/31-drm-msm-dp-don-t-forward-PLL-UNLOCK-DET-to-the-AUX-i.patch
 # Local Lemonades patches (rebased onto MST v10).
 0001-drm-msm-dp-configure-voltage-swing-and-pre-emphasis-.patch
+0003-drm-msm-dp-keep-training-pattern-active-until-stream.patch
 0004-drm-msm-dp-reinit-video_comp-and-guard-stream-state-.patch
 0005-drm-msm-dp-avoid-synchronous-runtime-PM-put-from-HPD.patch
 0009-drm-msm-dp-re-read-EDID-on-demand-in-get_modes-when-.patch
