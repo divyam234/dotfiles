@@ -21,6 +21,7 @@ let
   primary = netcup.virtualisation.quadlet.containers.postgres;
   replica = lemonades.virtualisation.quadlet.containers.postgres-replica;
   stashServe = lemonades.virtualisation.quadlet.containers.stash;
+  stashWorker = netcup.virtualisation.quadlet.containers.stash-worker;
   lemonadesCaddyfile = lemonades.environment.etc."caddy/Caddyfile".text;
   lemonadesDnsManifest = builtins.fromJSON (
     builtins.readFile lemonades.environment.etc."cloudflare-dns/manifest.json".source
@@ -125,6 +126,7 @@ assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash" stashServe.unitConfig.RequiresMountsFor;
 assert builtins.elem 8090 lemonades.networking.firewall.interfaces."br-svc".allowedTCPPorts;
+assert stashWorker.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://teldrive:8080";
 assert lemonades.sops.secrets ? "stash/secret_key";
 assert lib.hasInfix "@pgdog:6432/postgres" lemonades.sops.templates."stash.env".content;
 assert lib.hasInfix "stash.${domain}" lemonadesCaddyfile;

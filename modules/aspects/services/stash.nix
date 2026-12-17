@@ -134,6 +134,7 @@
                   environments = {
                     STASH_CAMOFOX_URL = "http://camofox-browser:9377";
                     STASH_EMBEDDING_URL = "http://${host.tailscale.fqdn}:8081/v1";
+                    RCLONE_TELDRIVE_API_HOST = "http://teldrive:8080";
                   };
                   volumes = [
                     "${downloadsDir}:/downloads"
