@@ -4,16 +4,23 @@
   ...
 }:
 let
-  # Monolithic SM8250 handset kernel: drivers are built in, so there is no
-  # module tree and no initrd module discovery.
+  # SM8250 handset kernel: core boot/storage drivers are built in, while
+  # display/DP/Type-C/Iris/power drivers are loadable modules for faster testing.
   kernel = pkgs.callPackage ./kernel/build.nix { };
 in
 {
   boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
 
+  # Load the panel and MSM DRM modules in initrd so early boot logs and the
+  # rescue console still appear on the panel before switch-root.
+  boot.initrd.kernelModules = [
+    "panel-samsung-amb655x"
+    "msm"
+  ];
+
   # The panel is the only console, so put the kernel log on the virtual
-  # terminal. As on capri there is no framebuffer handoff: the built-in msm
-  # DRM driver brings the panel up and fbcon attaches to it.
+  # terminal. As on capri there is no framebuffer handoff: the msm DRM driver
+  # brings the panel up and fbcon attaches to it.
   boot.kernelParams = [
     "console=tty0"
     # Isolate GIC priority masking and PMU pseudo-NMI instability.

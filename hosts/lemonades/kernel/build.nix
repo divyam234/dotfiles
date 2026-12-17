@@ -136,8 +136,8 @@ let
     # USB 3.0 + OTG Dual-Role + Type-C + DisplayPort Alt-Mode + USB Gadget (NCM + ACM)
     PHY_QCOM_USB_HS = yes;
     PHY_QCOM_QMP_PCIE = yes;
-    TYPEC_DP_ALTMODE = yes;
-    TYPEC_MUX_FSA4480 = yes;
+    TYPEC_DP_ALTMODE = module;
+    TYPEC_MUX_FSA4480 = module;
     PHY_QCOM_QMP_COMBO = yes;
     PHY_QCOM_QMP_USB = yes;
     USB_HID = yes;
@@ -160,25 +160,27 @@ let
     CONFIGFS_FS = yes;
 
     # Display & Touch: full MSM DRM (DPU + DSI + DP + Adreno A650) + AMB655X + S3908
+    # Built as loadable modules so display/DP/MST/touch drivers can be reloaded without rebooting.
+    DRM_MSM = module;
     DRM_MSM_DP = yes;
-    DRM_PANEL_SAMSUNG_AMB655X = yes;
-    TOUCHSCREEN_SYNAPTICS_S3908 = yes;
+    DRM_PANEL_SAMSUNG_AMB655X = module;
+    TOUCHSCREEN_SYNAPTICS_S3908 = module;
     DRM_AUX_HPD_BRIDGE = yes;
     DRM_DISPLAY_DP_AUX_CHARDEV = yes;
     BACKLIGHT_PWM = yes;
     REGULATOR_QCOM_REFGEN = yes;
 
-    # Hardware video decode/encode (Qualcomm Iris VPU for SM8250, built-in since no /lib/modules)
+    # Hardware video decode/encode (Qualcomm Iris VPU for SM8250)
     MEDIA_PLATFORM_DRIVERS = yes;
     V4L_MEM2MEM_DRIVERS = yes;
     VIDEO_DEV = yes;
-    VIDEO_QCOM_IRIS = yes;
+    VIDEO_QCOM_IRIS = module;
     VIDEO_QCOM_VENUS = no;
 
     # Battery / Power
-    BATTERY_BQ27XXX = yes;
-    BATTERY_BQ27XXX_I2C = yes;
-    CHARGER_MPS_MP2650 = yes;
+    BATTERY_BQ27XXX = module;
+    BATTERY_BQ27XXX_I2C = module;
+    CHARGER_MPS_MP2650 = module;
     CHARGER_QCOM_SMB2 = no;
 
     # Serial / UART
@@ -284,7 +286,7 @@ let
     SND_SOC_WSA881X = yes;
     SND_SOC_TFA987X = yes;
     SND_SOC_DMIC = yes;
-    SND_SOC_HDMI_CODEC = yes;
+    SND_SOC_HDMI_CODEC = module;
     SND_USB_AUDIO = yes;
     SND_SOC_USB = yes;
     SND_SOC_QCOM_OFFLOAD_UTILS = yes;
