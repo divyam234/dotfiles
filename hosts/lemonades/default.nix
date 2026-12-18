@@ -15,22 +15,27 @@
       cloudflare-dns
     ];
 
-    nixos = {
-      imports = [
-        ./hardware.nix
-        ./storage.nix
-        ./firmware.nix
-        ./audio.nix
-        ./power-profiles.nix
-        ./desktop.nix
-      ];
+    nixos =
+      { lib, ... }:
+      {
+        imports = [
+          ./hardware.nix
+          ./storage.nix
+          ./firmware.nix
+          ./audio.nix
+          ./desktop.nix
+        ];
 
-      zramSwap.algorithm = "lz4";
+        # Stock power-profiles-daemon has no qcom-cpufreq-hw backend; let
+        # schedutil + UCLAMP handle SM8250 CPU scaling directly.
+        services.power-profiles-daemon.enable = lib.mkForce false;
 
-      systemd.services.teldrive = {
-        after = [ "pgdog.service" ];
-        wants = [ "pgdog.service" ];
+        zramSwap.algorithm = "lz4";
+
+        systemd.services.teldrive = {
+          after = [ "pgdog.service" ];
+          wants = [ "pgdog.service" ];
+        };
       };
-    };
   };
 }
