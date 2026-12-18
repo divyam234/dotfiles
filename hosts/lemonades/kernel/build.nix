@@ -1,6 +1,5 @@
 {
   buildLinux,
-  buildPackages,
   fetchzip,
   lib,
   stdenv,
@@ -29,7 +28,6 @@ let
       lib
       stdenv
       buildLinux
-      buildPackages
       ;
   };
 
