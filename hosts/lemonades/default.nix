@@ -26,8 +26,8 @@
           ./desktop.nix
         ];
 
-        # Stock power-profiles-daemon has no qcom-cpufreq-hw backend; let
-        # schedutil + UCLAMP handle SM8250 CPU scaling directly.
+        # Stock power-profiles-daemon has no qcom-cpufreq-hw backend; lemonades
+        # runs plugged in with powerManagement.cpuFreqGovernor = "performance".
         services.power-profiles-daemon.enable = lib.mkForce false;
 
         zramSwap.algorithm = "lz4";
