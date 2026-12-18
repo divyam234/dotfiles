@@ -26,6 +26,7 @@ stdenv.mkDerivation {
   patches = [
     ./gen1-encoder.patch
     ./encoder-rate-controls.patch
+    ./async-gpu-copy.patch
   ];
 
   strictDeps = true;
