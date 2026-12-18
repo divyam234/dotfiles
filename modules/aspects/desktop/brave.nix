@@ -157,6 +157,12 @@
         programs.chromium = {
           enable = true;
           package = pkgs.brave;
+          # Preserve nixpkgs' --disable-features values and disable
+          # BackgroundVideoTrackOptimization so returning to a playing tab
+          # doesn't freeze video for 5-8s waiting for the next keyframe.
+          commandLineArgs = [
+            "--disable-features=OutdatedBuildDetector,UseChromeOSDirectVideoDecoder,BackgroundVideoTrackOptimization"
+          ];
         };
 
         xdg.mimeApps = {
