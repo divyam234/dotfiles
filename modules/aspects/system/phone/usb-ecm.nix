@@ -8,6 +8,11 @@
     { config, pkgs, ... }:
     let
       host = config.networking.hostName;
+      usbEcmStopOnUdcRemove = pkgs.writeShellScript "usb-ecm-stop-on-udc-remove" ''
+        if ${pkgs.systemd}/bin/systemctl is-active --quiet usb-ecm.service; then
+          exec ${pkgs.systemd}/bin/systemctl --no-block stop usb-ecm.service
+        fi
+      '';
     in
     {
       networking.networkmanager.unmanaged = [ "interface-name:usb*" ];
@@ -16,9 +21,10 @@
         iifname "usb*" udp dport 67 accept
       '';
 
-      # Start the skipped service when the controller returns to device mode.
+      # Start in device mode and stop when the UDC disappears (e.g. live switch to host mode).
       services.udev.extraRules = ''
         ACTION=="add", SUBSYSTEM=="udc", TAG+="systemd", ENV{SYSTEMD_WANTS}+="usb-ecm.service"
+        ACTION=="remove", SUBSYSTEM=="udc", RUN+="${usbEcmStopOnUdcRemove}"
       '';
       systemd.services.usb-ecm = {
         description = "USB ECM networking for SSH";
@@ -126,8 +132,11 @@
         '';
         preStop = ''
           gadget=/sys/kernel/config/usb_gadget/nixos_ecm
-          if [ -e "$gadget/UDC" ]; then
-            printf '%s\n' "" > "$gadget/UDC"
+          if [ -r "$gadget/UDC" ]; then
+            IFS= read -r bound_udc < "$gadget/UDC" || true
+            if [ -n "$bound_udc" ]; then
+              printf '%s\n' "" > "$gadget/UDC" || true
+            fi
           fi
         '';
       };
