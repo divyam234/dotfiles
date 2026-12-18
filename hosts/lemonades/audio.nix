@@ -21,7 +21,10 @@ in
   services.pipewire.wireplumber.extraConfig."51-lemonades-audio" = {
     "monitor.alsa.rules" = [
       {
-        matches = [ { "node.name" = "~alsa_output.platform-sound.*"; } ];
+        matches = [
+          { "node.name" = "~alsa_output.platform-sound.*"; }
+          { "node.name" = "~alsa_input.platform-sound.*"; }
+        ];
         actions.update-props = {
           "audio.format" = "S16LE";
           "audio.rate" = 48000;
