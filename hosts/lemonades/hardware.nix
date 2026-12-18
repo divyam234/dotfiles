@@ -55,7 +55,7 @@ in
     # Expose only DisplayPort MST DDC/CI buses to the logged-in user; keep
     # dpu_dp_aux and internal Geni-I2C buses root-only so bus scans cannot
     # disrupt the MST link.
-    SUBSYSTEM=="i2c-dev", ATTR{name}=="DPMST", TAG+="uaccess"
+    SUBSYSTEM=="i2c-dev", ATTR{name}=="DPMST", GROUP="video", MODE="0660"
   '';
 
   # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.
