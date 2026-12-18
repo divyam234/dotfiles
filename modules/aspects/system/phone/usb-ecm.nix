@@ -11,6 +11,10 @@
     in
     {
       networking.networkmanager.unmanaged = [ "interface-name:usb*" ];
+      # Allow DHCP requests from the attached host on any USB ECM gadget interface.
+      networking.firewall.extraInputRules = ''
+        iifname "usb*" udp dport 67 accept
+      '';
 
       # Start the skipped service when the controller returns to device mode.
       services.udev.extraRules = ''
@@ -19,6 +23,7 @@
       systemd.services.usb-ecm = {
         description = "USB ECM networking for SSH";
         wantedBy = [ "multi-user.target" ];
+        wants = [ "usb-ecm-dhcp.service" ];
         after = [
           "systemd-udev-trigger.service"
           "sys-kernel-config.mount"
@@ -125,6 +130,45 @@
             printf '%s\n' "" > "$gadget/UDC"
           fi
         '';
+      };
+
+      # Serve DHCPv4 on the USB ECM link without advertising a default route or DNS.
+      systemd.services.usb-ecm-dhcp = {
+        description = "DHCP server for USB ECM gadget link";
+        after = [ "usb-ecm.service" ];
+        requisite = [ "usb-ecm.service" ];
+        partOf = [ "usb-ecm.service" ];
+        serviceConfig = {
+          Type = "simple";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          ExecStart = pkgs.writeShellScript "usb-ecm-dhcp" ''
+            set -eu
+            iface=""
+            if [ -r /sys/kernel/config/usb_gadget/nixos_ecm/functions/ecm.usb0/ifname ]; then
+              IFS= read -r iface < /sys/kernel/config/usb_gadget/nixos_ecm/functions/ecm.usb0/ifname || true
+            fi
+            case "$iface" in
+              usb[0-9]*) ;;
+              *)
+                echo "Invalid or unavailable USB ECM interface: $iface" >&2
+                exit 1
+                ;;
+            esac
+            exec ${pkgs.dnsmasq}/bin/dnsmasq \
+              --keep-in-foreground \
+              --log-facility=- \
+              --port=0 \
+              --bind-interfaces \
+              --interface="$iface" \
+              --except-interface=lo \
+              --dhcp-range=172.16.42.2,172.16.42.10,255.255.255.0,12h \
+              --dhcp-option=3 \
+              --dhcp-option=6 \
+              --dhcp-leasefile=/run/usb-ecm-dhcp.leases \
+              --pid-file=
+          '';
+        };
       };
     };
 }
