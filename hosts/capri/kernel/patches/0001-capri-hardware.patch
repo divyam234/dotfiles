@@ -8678,7 +8678,7 @@ index 00000000000000..b13e7274be1ad2
 +	}
 +
 +	*charge_ua = min(chip->pmi632_fcc_max_ua,
-+				  (temp < 150 || temp > 400) ? 500000 : 1500000);
++			 (temp < 150 || temp > 400) ? 500000U : chip->pmi632_fcc_max_ua);
 +
 +	ret = regmap_read(chip->regmap, chip->base + JEITA_EN_CFG, &jeita);
 +	if (ret)
@@ -9878,7 +9878,8 @@ index 8a2f635a6ccb1e..5f97fd1d339149 100644
  #define STAT_CFG					0x690
  #define STAT_SW_OVERRIDE_VALUE_BIT			BIT(7)
 @@ -350,22 +372,30 @@
- #define DCP_CURRENT_UA					1500000
+-#define DCP_CURRENT_UA					1500000
++#define DCP_CURRENT_UA					3000000
  #define CURRENT_MAX_UA					DCP_CURRENT_UA
  
 -/* pmi8998 registers represent current in increments of 1/40th of an amp */
