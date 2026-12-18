@@ -31,6 +31,23 @@ index 2fc0a7e5..dffc3419 100644
  		goto end;
  
  	msm_dp_ctrl_clear_training_pattern(ctrl, panel, DP_PHY_DPRX);
+@@ -2964,9 +2967,13 @@ int msm_dp_ctrl_on_stream(struct msm_dp_ctrl *msm_dp_ctrl, struct msm_dp_panel *
+ 	if (ret)
+ 		goto err_pclk;
+ 
+-	ret = msm_dp_ctrl_wait4video_ready(ctrl);
+-	if (ret)
+-		goto err_pclk;
++	if (!(ctrl->mst_mode &&
++	      (msm_dp_read_link(ctrl, REG_DP_MAINLINK_READY) &
++	       DP_MAINLINK_READY_FOR_VIDEO))) {
++		ret = msm_dp_ctrl_wait4video_ready(ctrl);
++		if (ret)
++			goto err_pclk;
++	}
+ 
+ 	mainlink_ready = msm_dp_ctrl_mainlink_ready(ctrl);
+ 	drm_dbg_dp(ctrl->drm_dev,
 -- 
 2.56.1
 

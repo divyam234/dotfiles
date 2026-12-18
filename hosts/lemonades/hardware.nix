@@ -52,6 +52,10 @@ in
     # runtime PM autosuspend from 66 ms to 2 s (applied on devfreq add so it
     # runs after msm probes 3d00000.gpu and sets the 66 ms default).
     ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="3d00000.gpu", ATTR{polling_interval}="10", ATTR{min_freq}="441600000", ATTR{device/power/autosuspend_delay_ms}="2000"
+    # Expose only DisplayPort MST DDC/CI buses to the logged-in user; keep
+    # dpu_dp_aux and internal Geni-I2C buses root-only so bus scans cannot
+    # disrupt the MST link.
+    SUBSYSTEM=="i2c-dev", ATTR{name}=="DPMST", TAG+="uaccess"
   '';
 
   # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.

@@ -21,7 +21,6 @@
 
             brightness = {
               enable_ddcutil = true;
-              monitor."HDMI-A-1".backend = "ddcutil";
             };
             bar.default = {
               background_opacity = 0.7;
