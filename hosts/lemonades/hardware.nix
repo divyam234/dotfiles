@@ -48,12 +48,10 @@ in
   # Match the internal UFS controller, not dynamically assigned sdX names.
   services.udev.extraRules = ''
     SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", KERNELS=="1d84000.ufshc", ENV{PARTNAME}!="userdata", ENV{UDISKS_IGNORE}="1"
-    # Sample GPU load more frequently and keep a 441.6 MHz floor to prevent
-    # paused-video / scroll micro-stutters at the 305 MHz minimum OPP.
-    ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="3d00000.gpu", ATTR{polling_interval}="10", ATTR{min_freq}="441600000"
-    # Keep Adreno A650 awake for 2s (instead of 66ms) to avoid GMU runtime
-    # suspend/resume stalls between scroll events or when video is paused.
-    ACTION=="add", SUBSYSTEM=="platform", KERNEL=="3d00000.gpu", ATTR{power/autosuspend_delay_ms}="2000"
+    # Sample GPU load more frequently, keep a 441.6 MHz floor, and extend
+    # runtime PM autosuspend from 66 ms to 2 s (applied on devfreq add so it
+    # runs after msm probes 3d00000.gpu and sets the 66 ms default).
+    ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="3d00000.gpu", ATTR{polling_interval}="10", ATTR{min_freq}="441600000", ATTR{device/power/autosuspend_delay_ms}="2000"
   '';
 
   # U-Boot hands Linux the compiled mainline tree, not a vendor DTBO merge.
