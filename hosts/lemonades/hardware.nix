@@ -9,24 +9,26 @@ let
   kernel = pkgs.callPackage ./kernel/build.nix { };
 in
 {
-  boot.kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
+  boot = {
+    kernelPackages = lib.mkForce (pkgs.linuxPackagesFor kernel);
 
-  # Load the panel and MSM DRM modules in initrd so early boot logs and the
-  # rescue console still appear on the panel before switch-root.
-  boot.initrd.kernelModules = [
-    "panel-samsung-amb655x"
-    "msm"
-  ];
+    # Load the panel and MSM DRM modules in initrd so early boot logs and the
+    # rescue console still appear on the panel before switch-root.
+    initrd.kernelModules = [
+      "panel-samsung-amb655x"
+      "msm"
+    ];
 
-  # The panel is the only console, so put the kernel log on the virtual
-  # terminal. As on capri there is no framebuffer handoff: the msm DRM driver
-  # brings the panel up and fbcon attaches to it.
-  boot.kernelParams = [
-    "console=tty0"
-    "preempt=full"
-    # Isolate GIC priority masking and PMU pseudo-NMI instability.
-    "irqchip.gicv3_pseudo_nmi=0"
-  ];
+    # The panel is the only console, so put the kernel log on the virtual
+    # terminal. As on capri there is no framebuffer handoff: the msm DRM driver
+    # brings the panel up and fbcon attaches to it.
+    kernelParams = [
+      "console=tty0"
+      "preempt=full"
+      # Isolate GIC priority masking and PMU pseudo-NMI instability.
+      "irqchip.gicv3_pseudo_nmi=0"
+    ];
+  };
 
   hardware.graphics = {
     enable = true;

@@ -3,6 +3,8 @@ _: {
     homeManager =
       { pkgs, ... }:
       {
+        home.packages = [ pkgs.antigravity-cli ];
+
         # Match the native unit so `agy remote-control status` can find it.
         systemd.user.services.antigravity-cli-daemon = {
           Unit = {
