@@ -61,6 +61,10 @@ let
     # Keep USB gadget support available before loading modules.
     PHY_QCOM_QUSB2 = yes;
 
+    USB_NET_DRIVERS = yes;
+    USB_USBNET = module;
+    USB_NET_CDCETHER = module;
+
     # Wi-Fi remoteproc startup remains controlled by the host services.
     ATH10K = module;
     ATH10K_SNOC = module;
@@ -225,7 +229,6 @@ let
     QCOM_EBI2 = no;
     ARM_SMCCC_SOC_ID = no;
     ETHERNET = no;
-    USB_NET_DRIVERS = no;
     WLAN_VENDOR_ADMTEK = no;
     WLAN_VENDOR_ATMEL = no;
     WLAN_VENDOR_BROADCOM = no;

@@ -9,7 +9,6 @@
       librespot
       oci-service
       requires-domain
-      teldrive-native
     ];
 
     nixos = {
