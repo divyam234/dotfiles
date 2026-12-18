@@ -24,7 +24,7 @@ new file mode 100644
 index 000000000..f48a9e813
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
-@@ -0,0 +1,304 @@
+@@ -0,0 +1,305 @@
 +// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
 +/*
 + * Copyright (c) 2026, The Linux Foundation.
@@ -321,9 +321,10 @@ index 000000000..f48a9e813
 +	local-mac-address = [d0 49 7c 7c d9 00];
 +};
 +
-+/* Preserve four-lane capability for the Lemonades dock. */
++/* Preserve four-lane and HBR3 capability for the Lemonades dock. */
 +&mdss_dp_out {
 +	data-lanes = <0 1 2 3>;
++	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
 +};
 +
 +&pm8150b_typec {
