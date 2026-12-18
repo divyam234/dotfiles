@@ -30,8 +30,6 @@ in
     ];
   };
 
-  powerManagement.cpuFreqGovernor = "performance";
-
   hardware.graphics = {
     enable = true;
     extraPackages = [ pkgs.qcom-va-driver ];

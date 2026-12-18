@@ -15,27 +15,22 @@
       cloudflare-dns
     ];
 
-    nixos =
-      { lib, ... }:
-      {
-        imports = [
-          ./hardware.nix
-          ./storage.nix
-          ./firmware.nix
-          ./audio.nix
-          ./desktop.nix
-        ];
+    nixos = {
+      imports = [
+        ./hardware.nix
+        ./storage.nix
+        ./firmware.nix
+        ./audio.nix
+        ./power-profiles.nix
+        ./desktop.nix
+      ];
 
-        # Stock power-profiles-daemon has no qcom-cpufreq-hw backend; lemonades
-        # runs plugged in with powerManagement.cpuFreqGovernor = "performance".
-        services.power-profiles-daemon.enable = lib.mkForce false;
+      zramSwap.algorithm = "lz4";
 
-        zramSwap.algorithm = "lz4";
-
-        systemd.services.teldrive = {
-          after = [ "pgdog.service" ];
-          wants = [ "pgdog.service" ];
-        };
+      systemd.services.teldrive = {
+        after = [ "pgdog.service" ];
+        wants = [ "pgdog.service" ];
       };
+    };
   };
 }
