@@ -4,9 +4,7 @@ _: {
     postgres.proxyHost = "lemonades";
     stash.cacheDir = "/mnt/drive/stash";
 
-    # Niri uses the external monitors for the docked desktop.
-    # Match MST monitors by EDID description so left/right order stays fixed
-    # even if DP-2/DP-3 enumerate in a different order across reboots or ports.
+    # Niri uses the external MST monitors for the docked desktop.
     outputs = [
       {
         name = "DSI-1";
@@ -14,12 +12,7 @@ _: {
         scale = 2.0;
       }
       {
-        name = "DP-1";
-        mode = "1920x1080@74.973";
-        scale = 1.25;
-      }
-      {
-        name = "Lenovo Group Limited L22e-40 UMW1DC64";
+        name = "DP-2";
         mode = "1920x1080@74.973";
         scale = 1.25;
         position = {
@@ -28,7 +21,7 @@ _: {
         };
       }
       {
-        name = "LG Electronics LG FULL HD 104NTGY0L167";
+        name = "DP-3";
         mode = "1920x1080@74.973";
         scale = 1.25;
         position = {
@@ -40,7 +33,7 @@ _: {
     greeter = {
       session = "niri";
       output.scale = null;
-      output.refreshRate = "DSI-1:60; DP-1:74.973; DP-2:74.973; DP-3:74.973";
+      output.refreshRate = "DSI-1:60; DP-2:74.973; DP-3:74.973";
     };
     users.bhunter = { };
   };

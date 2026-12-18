@@ -19,7 +19,6 @@ in
       # Unlike the docked Niri layout, Denial keeps the phone screen on.
       "denial/outputs.conf".text = ''
         scale=DSI-1,2.0
-        scale=DP-1,1.25
         scale=DP-2,1.25
         scale=DP-3,1.25
       '';
