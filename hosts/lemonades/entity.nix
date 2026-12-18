@@ -15,19 +15,11 @@ _: {
         name = "DP-2";
         mode = "1920x1080@74.973";
         scale = 1.25;
-        position = {
-          x = 0;
-          y = 0;
-        };
       }
       {
         name = "DP-3";
         mode = "1920x1080@74.973";
         scale = 1.25;
-        position = {
-          x = 1536;
-          y = 0;
-        };
       }
     ];
     greeter = {
