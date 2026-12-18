@@ -215,7 +215,7 @@ let
     SECRETMEM = no;
     AF_UNIX_OOB = no;
     PCPU_DEV_REFCNT = no;
-    RPS = no;
+    RPS = yes;
     BQL = no;
     BT_LE_L2CAP_ECRED = no;
     CFG80211_DEFAULT_PS = no;
