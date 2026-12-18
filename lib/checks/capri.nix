@@ -5,9 +5,7 @@ let
 in
 assert kernel.version == "7.4-rc6";
 assert kernel.modDirVersion == "7.4.0-rc6";
-assert
-  kernel.src.url
-  == "https://codeload.github.com/torvalds/linux/tar.gz/292ac9b693fa0ccb541abb54c60a8507507ce364";
+assert kernel.src.url == "https://git.kernel.org/torvalds/t/linux-7.4-rc6.tar.gz";
 assert builtins.any (patch: patch.name == "capri-hardware") kernel.kernelPatches;
 assert capri.hardware.deviceTree.name == "qcom/sm4250-motorola-capri-power.dtb";
 assert builtins.elem "novatek/capri-djn-nt36525b.bin" capri.boot.initrd.extraFirmwarePaths;
