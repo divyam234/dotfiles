@@ -118,4 +118,5 @@ mst-v10/31-drm-msm-dp-don-t-forward-PLL-UNLOCK-DET-to-the-AUX-i.patch
 0061-iommu-iova-opt-in-max-alignment.patch
 0062-media-iris-gen1-fix-10bit-capture-state-and-stride.patch
 0063-power-supply-bq28z610-stabilize-lemonades-bypass-status.patch
+0064-media-iris-boost-vpu-clock-on-idle-resume.patch
 0064-drm-msm-restore-frame-completion-and-devfreq-fixes.patch
