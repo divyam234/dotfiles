@@ -98,10 +98,22 @@ assert replica.secretEnvironment ? POSTGRES_REPLICATION_PASSWORD;
 assert lemonades.sops.secrets ? "postgres/replication_password";
 assert !(lemonades.systemd.services ? postgres-provision);
 assert !(lemonades.virtualisation.quadlet.containers ? postgres);
-assert lib.hasInfix "@lemonades:6432/postgres" lemonades.sops.templates."teldrive.env".content;
-assert lemonades.services.teldrive.settings.http.address == "0.0.0.0:8090";
+assert lib.hasInfix "@pgdog:6432/postgres" lemonades.sops.templates."teldrive.env".content;
+assert
+  lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.image
+  == "ghcr.io/tgdrive/teldrive:dev";
+assert
+  lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.environments.TELDRIVE_HTTP_ADDRESS
+  == "0.0.0.0:8080";
+assert
+  lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.environments.TELDRIVE_JOBS_RUN_WORKERS
+  == "false";
+assert lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.publishPorts == [ ];
 assert lib.hasInfix "@lemonades:6432/postgres" lemonadesRclone.text;
-assert builtins.elem "pgdog.service" lemonades.systemd.services.teldrive.after;
+assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
+  lemonades.virtualisation.quadlet.containers.teldrive.unitConfig.Requires;
+assert builtins.elem lemonades.virtualisation.quadlet.containers.teldrive.ref
+  stashServe.unitConfig.Requires;
 assert
   lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.publishPorts == [ "6432:6432" ];
 assert lib.hasInfix
@@ -117,15 +129,16 @@ assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
 assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
 assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
 assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
-assert
-  stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST
-  == "http://lemonades.tail69fe7a.ts.net:8090";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_STREAMS == "4";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_SIZE == "32Mi";
+assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://teldrive:8080";
 assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash" stashServe.unitConfig.RequiresMountsFor;
-assert builtins.elem 8090 lemonades.networking.firewall.interfaces."br-svc".allowedTCPPorts;
+assert
+  !(builtins.elem 8090 (lemonades.networking.firewall.interfaces."br-svc".allowedTCPPorts or [ ]));
 assert stashWorker.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://teldrive:8080";
 assert lemonades.sops.secrets ? "stash/secret_key";
 assert lib.hasInfix "@pgdog:6432/postgres" lemonades.sops.templates."stash.env".content;

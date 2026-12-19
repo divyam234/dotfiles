@@ -3,6 +3,10 @@ _: {
     postgres.primaryHost = "netcup";
     postgres.proxyHost = "lemonades";
     stash.cacheDir = "/mnt/drive/stash";
+    teldrive = {
+      runWorkers = false;
+      reverseProxy = false;
+    };
 
     # Niri uses the external MST monitors for the docked desktop.
     outputs = [

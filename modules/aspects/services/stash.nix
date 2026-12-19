@@ -36,7 +36,6 @@
           nixos =
             {
               config,
-              containers,
               secrets,
               ...
             }:
@@ -44,15 +43,16 @@
               cacheDir = host.stash.cacheDir;
             in
             {
-              networking.firewall.interfaces."br-${containers.networkName}".allowedTCPPorts = [ 8090 ];
-
               virtualisation.quadlet.containers.stash = {
                 secretEnvironment = {
                   STASH_DATABASE_URL = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?sslmode=disable";
                   STASH_SECRET_KEY = secrets.stash.secret_key;
                   RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false";
                 };
-                dependsOn = [ config.virtualisation.quadlet.containers.pgdog.ref ];
+                dependsOn = [
+                  config.virtualisation.quadlet.containers.pgdog.ref
+                  config.virtualisation.quadlet.containers.teldrive.ref
+                ];
                 ensureDirs =
                   map
                     (path: {
@@ -75,7 +75,9 @@
                     RCLONE_VFS_CACHE_MAX_AGE = "8670h";
                     RCLONE_DIR_CACHE_TIME = "24h";
                     RCLONE_VFS_READ_AHEAD = "384Mi";
-                    RCLONE_TELDRIVE_API_HOST = "http://${host.tailscale.fqdn}:8090";
+                    RCLONE_VFS_READ_CHUNK_STREAMS = "4";
+                    RCLONE_VFS_READ_CHUNK_SIZE = "32Mi";
+                    RCLONE_TELDRIVE_API_HOST = "http://teldrive:8080";
                     RCLONE_POLL_INTERVAL = "1s";
                   };
                   volumes = [

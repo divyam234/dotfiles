@@ -1,5 +1,27 @@
 { den, ... }:
 {
+  den.schema.host =
+    { lib, ... }:
+    {
+      options.teldrive = {
+        image = lib.mkOption {
+          type = lib.types.str;
+          default = "ghcr.io/tgdrive/teldrive:dev";
+          description = "Teldrive container image.";
+        };
+        runWorkers = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Run Teldrive background job workers.";
+        };
+        reverseProxy = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Expose Teldrive through its tailnet Caddy route.";
+        };
+      };
+    };
+
   den.aspects.teldrive = { host, ... }: {
     nixosSecrets = [
       "postgres/user"
@@ -9,11 +31,17 @@
       "teldrive/encryption_key"
     ];
 
-    caddyRoutes.teldrive = {
-      host = "teldrive.${host.domain}";
-      access = "tailnet";
-      upstreams = [ "teldrive:8080" ];
-    };
+    caddyRoutes =
+      if host.teldrive.reverseProxy then
+        {
+          teldrive = {
+            host = "teldrive.${host.domain}";
+            access = "tailnet";
+            upstreams = [ "teldrive:8080" ];
+          };
+        }
+      else
+        { };
 
     nixos =
       {
@@ -29,16 +57,13 @@
             TELDRIVE_SECURITY_DATA_KEY = secrets.teldrive.data_key;
             TELDRIVE_ENCRYPTION_KEYS = "1:${secrets.teldrive.encryption_key}";
           };
-          dependsOn = [
-            config.virtualisation.quadlet.containers.postgres.ref
-            "postgres-provision.service"
-          ];
+          dependsOn = [ config.virtualisation.quadlet.containers.pgdog.ref ];
           containerConfig = {
-            image = "ghcr.io/tgdrive/teldrive:dev";
+            image = host.teldrive.image;
             environments = {
               TELDRIVE_HTTP_ADDRESS = "0.0.0.0:8080";
               TELDRIVE_ENCRYPTION_ACTIVE_KEY_VERSION = "1";
-              TELDRIVE_JOBS_RUN_WORKERS = "true";
+              TELDRIVE_JOBS_RUN_WORKERS = if host.teldrive.runWorkers then "true" else "false";
               # TELDRIVE_TELEGRAM_PROXY = "http://gluetun:3128";
               TELDRIVE_DATABASE_AUTO_MIGRATE_LEGACY = "false";
               TELDRIVE_TELEGRAM_DOWNLOAD_BOTS = "4";

@@ -7,7 +7,7 @@
       desktop
       security-workstation
       oci-base
-      teldrive-native
+      teldrive
       postgres-replica
       pgdog-replica
       stash-serve
@@ -26,11 +26,6 @@
       ];
 
       zramSwap.algorithm = "lz4";
-
-      systemd.services.teldrive = {
-        after = [ "pgdog.service" ];
-        wants = [ "pgdog.service" ];
-      };
     };
   };
 }
