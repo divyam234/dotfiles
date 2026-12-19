@@ -31,16 +31,38 @@ let
     pkg: (pkg.pname or pkg.name) == "rclone"
   ) (throw "lemonades is missing rclone package") lemonadesHome.home.packages;
   primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
-  pgdogConfig = builtins.readFile (
-    builtins.head (
-      lib.splitString ":" (
-        builtins.head lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.volumes
+  readPgdogConfig =
+    host:
+    builtins.readFile (
+      builtins.head (
+        lib.splitString ":" (
+          builtins.head host.virtualisation.quadlet.containers.pgdog.containerConfig.volumes
+        )
       )
-    )
-  );
+    );
+  pgdogConfig = readPgdogConfig lemonades;
 in
 assert lib.hasInfix ''host = "netcup.tail69fe7a.ts.net"'' pgdogConfig;
-assert !(lib.hasInfix ''role = "replica"'' pgdogConfig);
+assert lib.hasInfix ''role = "replica"'' pgdogConfig;
+assert lib.hasInfix ''host = "postgres-replica"'' pgdogConfig;
+assert lib.hasInfix ''read_write_split = "include_primary_if_replica_banned"'' pgdogConfig;
+assert lib.hasInfix "write_function_list = [" pgdogConfig;
+assert lib.hasInfix ''"pg_notify"'' pgdogConfig;
+assert !(lib.hasInfix "write_function_list" (readPgdogConfig netcup));
+assert lib.all
+  (
+    host:
+    let
+      proxyConfig = readPgdogConfig host;
+    in
+    host.virtualisation.quadlet.containers.pgdog.containerConfig.image == "ghcr.io/tgdrive/pgdog"
+    && lib.hasInfix ''pooler_mode = "transaction"'' proxyConfig
+    && lib.hasInfix "pub_sub_channel_size = 4096" proxyConfig
+  )
+  [
+    netcup
+    lemonades
+  ];
 assert builtins.hasAttr userName netcup.home-manager.users;
 assert builtins.hasAttr hostName netcup.services.restic.backups;
 assert !(builtins.hasAttr "opencode/tui.json" userHome.xdg.configFile);
