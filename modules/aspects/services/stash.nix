@@ -75,8 +75,8 @@
                     RCLONE_VFS_CACHE_MAX_AGE = "8670h";
                     RCLONE_DIR_CACHE_TIME = "24h";
                     RCLONE_VFS_READ_AHEAD = "384Mi";
-                    RCLONE_VFS_READ_CHUNK_STREAMS = "4";
-                    RCLONE_VFS_READ_CHUNK_SIZE = "32Mi";
+                    RCLONE_VFS_READ_CHUNK_STREAMS = "2";
+                    RCLONE_VFS_READ_CHUNK_SIZE = "64Mi";
                     RCLONE_TELDRIVE_API_HOST = "http://teldrive:8080";
                     RCLONE_POLL_INTERVAL = "1s";
                   };

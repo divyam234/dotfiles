@@ -129,8 +129,8 @@ assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
 assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
 assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
 assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
-assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_STREAMS == "4";
-assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_SIZE == "32Mi";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_STREAMS == "2";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_SIZE == "64Mi";
 assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://teldrive:8080";
 assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
   stashServe.containerConfig.volumes;
