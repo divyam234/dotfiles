@@ -1,17 +1,14 @@
 { pkgs, ... }:
-let
-  denial = pkgs.callPackage ./denial-package.nix { };
-in
 {
   # Buffyboard draws directly to fbdev; it must not compete with Wayland.
   systemd.services.buffyboard.enable = false;
 
-  services.displayManager.sessionPackages = [ denial ];
-  services.dbus.packages = [ denial ];
-  systemd.packages = [ denial ];
+  services.displayManager.sessionPackages = [ pkgs.denial ];
+  services.dbus.packages = [ pkgs.denial ];
+  systemd.packages = [ pkgs.denial ];
 
   environment = {
-    systemPackages = [ denial ];
+    systemPackages = [ pkgs.denial ];
     etc = {
       "denial/session.conf".text = ''
         DENIAL_SHELL_PROFILE=mobile
@@ -26,7 +23,7 @@ in
   };
 
   xdg.portal = {
-    extraPortals = [ denial ];
+    extraPortals = [ pkgs.denial ];
     wlr = {
       enable = true;
       settings.screencast = {
