@@ -32,6 +32,15 @@ let
   ) (throw "lemonades is missing rclone package") lemonadesHome.home.packages;
   primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
 in
+assert lib.hasInfix ''host = "netcup.tail69fe7a.ts.net"'' (
+  builtins.readFile (
+    builtins.head (
+      lib.splitString ":" (
+        builtins.head lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.volumes
+      )
+    )
+  )
+);
 assert builtins.hasAttr userName netcup.home-manager.users;
 assert builtins.hasAttr hostName netcup.services.restic.backups;
 assert !(builtins.hasAttr "opencode/tui.json" userHome.xdg.configFile);

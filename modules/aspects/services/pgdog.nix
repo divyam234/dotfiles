@@ -108,7 +108,7 @@ in
         virtualisation.quadlet.containers.pgdog = mkPgdog {
           inherit pkgs;
           databases = [
-            (database host.postgres.primaryHost "primary")
+            (database "${host.postgres.primaryHost}.${host.tailscale.dnsSuffix}" "primary")
             (database "postgres-replica" "replica")
           ];
           general = {
