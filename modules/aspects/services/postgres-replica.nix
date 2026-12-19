@@ -85,7 +85,7 @@
             publishPorts = [ "5432:5432" ];
             environments = {
               PGDATA = "/var/lib/postgresql/18/docker";
-              POSTGRES_PRIMARY_HOST = host.postgres.primaryHost;
+              POSTGRES_PRIMARY_HOST = "${host.postgres.primaryHost}.${host.tailscale.dnsSuffix}";
             };
             volumes = [
               "${containers.dataRoot}/postgres:/var/lib/postgresql"

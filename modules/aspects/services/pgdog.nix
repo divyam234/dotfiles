@@ -109,12 +109,11 @@ in
           inherit pkgs;
           databases = [
             (database "${host.postgres.primaryHost}.${host.tailscale.dnsSuffix}" "primary")
-            (database "postgres-replica" "replica")
           ];
           general = {
             default_pool_size = 20;
-            read_write_strategy = "conservative";
-            read_write_split = "include_primary_if_replica_banned";
+            # Settings and NOTIFY must not be routed to a stale/read-only standby.
+            # Keep replication available, but serve application traffic from primary.
           };
           unitConfig = {
             After = dependencies;

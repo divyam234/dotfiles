@@ -31,16 +31,16 @@ let
     pkg: (pkg.pname or pkg.name) == "rclone"
   ) (throw "lemonades is missing rclone package") lemonadesHome.home.packages;
   primaryHba = netcup.environment.etc."postgresql/primary-hba.conf";
-in
-assert lib.hasInfix ''host = "netcup.tail69fe7a.ts.net"'' (
-  builtins.readFile (
+  pgdogConfig = builtins.readFile (
     builtins.head (
       lib.splitString ":" (
         builtins.head lemonades.virtualisation.quadlet.containers.pgdog.containerConfig.volumes
       )
     )
-  )
-);
+  );
+in
+assert lib.hasInfix ''host = "netcup.tail69fe7a.ts.net"'' pgdogConfig;
+assert !(lib.hasInfix ''role = "replica"'' pgdogConfig);
 assert builtins.hasAttr userName netcup.home-manager.users;
 assert builtins.hasAttr hostName netcup.services.restic.backups;
 assert !(builtins.hasAttr "opencode/tui.json" userHome.xdg.configFile);
@@ -100,7 +100,8 @@ assert lib.hasInfix "host all replicator all reject" primaryHba.text;
 assert lib.hasInfix "host all all all scram-sha-256" primaryHba.text;
 assert replica.containerConfig.image == primary.containerConfig.image;
 assert replica.containerConfig.publishPorts == [ "5432:5432" ];
-assert replica.containerConfig.environments.POSTGRES_PRIMARY_HOST == hostName;
+assert
+  replica.containerConfig.environments.POSTGRES_PRIMARY_HOST == "${hostName}.tail69fe7a.ts.net";
 assert builtins.elem "/var/lib/oci-services/postgres:/var/lib/postgresql"
   replica.containerConfig.volumes;
 assert replica.secretEnvironment ? POSTGRES_REPLICATION_PASSWORD;
