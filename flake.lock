@@ -338,11 +338,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797760122,
-        "narHash": "sha256-1RKSK2lhM19YAAsmvf6Exqa+NnSVx92KhJjm+JCf8kU=",
+        "lastModified": 1797781703,
+        "narHash": "sha256-tztlTWhhbxuE/sjP9/pwhRYyqfNVuymwF61PRHgo2kU=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "9870733979c7de4557fb4cdfea9b2ea2f2abca05",
+        "rev": "411a9b37878dcec1c4883e88195db515b57d4ae1",
         "type": "github"
       },
       "original": {
@@ -470,11 +470,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796436265,
-        "narHash": "sha256-FvrkC+tXHYwaAMUzBfKDwbQIvxBHfwhRmUEOt8Tr8gc=",
+        "lastModified": 1796704025,
+        "narHash": "sha256-aE8NIdGrZ/b9c6htSyYU7kl9tEXyLayCduCYMewX1Yw=",
         "owner": "Mic92",
         "repo": "sops-nix",
-        "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
+        "rev": "031cadb3ecf121a36c6808fd920bc7475e4215e7",
         "type": "github"
       },
       "original": {
