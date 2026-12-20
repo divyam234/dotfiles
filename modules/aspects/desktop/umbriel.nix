@@ -163,7 +163,10 @@ in
                 default_scrolling_extent = 0.5;
               }
               {
-                match.app_id = "vela-player";
+                match.app_id = [
+                  "^vlc$"
+                  "^org[.]videolan[.]VLC$"
+                ];
                 opacity = 1.0;
               }
               {

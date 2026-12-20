@@ -16,7 +16,7 @@
           brightnessctl
           playerctl
           telegram-desktop
-          vela-player
+          vlc
           obs-studio
           ddcutil
           upower
@@ -43,7 +43,7 @@
               "audio/x-wav"
               "application/ogg"
               "application/x-matroska"
-            ] (_: [ "vela-player.desktop" ])
+            ] (_: [ "vlc.desktop" ])
             // {
               "application/pdf" = [ "ai.storyteller.pdfcraft.desktop" ];
             };

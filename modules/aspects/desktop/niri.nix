@@ -266,7 +266,7 @@ in
 
           window-rule {
               opacity 0.9
-              exclude app-id="vela-player"
+              exclude app-id=r#"^(vlc|org\.videolan\.VLC)$"#
           }
 
           window-rule {
