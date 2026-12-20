@@ -27,6 +27,8 @@ in
       "preempt=full"
       # Isolate GIC priority masking and PMU pseudo-NMI instability.
       "irqchip.gicv3_pseudo_nmi=0"
+      # Avoid virtual-plane SSPP handoff races between multi-monitor cursor planes.
+      "msm.dpu_use_virtual_planes=0"
     ];
   };
 
