@@ -1,6 +1,5 @@
 {
   buildLinux,
-  fetchFromGitHub,
   lib,
   stdenv,
   features ? { },
@@ -9,7 +8,7 @@
   ...
 }@args:
 let
-  inherit (import ./source.nix { inherit fetchFromGitHub; }) version src modDirVersion;
+  inherit (import ./source.nix) version src modDirVersion;
 
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../../packages/kernel/nixos.nix { inherit lib; };
