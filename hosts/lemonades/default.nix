@@ -7,6 +7,7 @@
       desktop
       security-workstation
       oci-base
+      gluetun
       teldrive
       postgres-replica
       pgdog-replica

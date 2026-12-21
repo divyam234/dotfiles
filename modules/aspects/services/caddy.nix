@@ -149,6 +149,7 @@
 
                 iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat tcp dport { 80, 443 } accept
                 iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat udp dport 443 accept
+                iifname "br-${containers.networkName}" oifname "br-${containers.networkName}" ct status dnat accept
                 iifname != "tailscale0" oifname "br-${containers.networkName}" ct status dnat drop
               }
             '';

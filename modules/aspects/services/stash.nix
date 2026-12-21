@@ -75,7 +75,8 @@
                     RCLONE_VFS_CACHE_MAX_AGE = "8670h";
                     RCLONE_DIR_CACHE_TIME = "24h";
                     RCLONE_VFS_READ_AHEAD = "512Mi";
-                    RCLONE_TELDRIVE_API_HOST = "http://teldrive:8080";
+                    RCLONE_TELDRIVE_API_HOST =
+                      if host.teldrive.useGluetunNetwork then "http://gluetun:8080" else "http://teldrive:8080";
                     RCLONE_POLL_INTERVAL = "1s";
                   };
                   volumes = [

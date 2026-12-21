@@ -110,7 +110,7 @@ assert !(lib.hasInfix "HTTPPROXY=" netcup.sops.templates."gluetun.env".content);
 assert !(lib.hasInfix "HTTPPROXY_LISTENING_ADDRESS=" netcup.sops.templates."gluetun.env".content);
 assert
   netcup.virtualisation.quadlet.containers.gluetun.containerConfig.environments.FIREWALL_INPUT_PORTS
-  == "3128";
+  == "3128,8080";
 assert primary.containerConfig.publishPorts == [ "5432:5432" ];
 assert builtins.elem "max_slot_wal_keep_size=2GB" primary.containerConfig.exec;
 assert builtins.elem "hba_file=/etc/postgresql/primary-hba.conf" primary.containerConfig.exec;
@@ -130,7 +130,24 @@ assert replica.secretEnvironment ? POSTGRES_REPLICATION_PASSWORD;
 assert lemonades.sops.secrets ? "postgres/replication_password";
 assert !(lemonades.systemd.services ? postgres-provision);
 assert !(lemonades.virtualisation.quadlet.containers ? postgres);
-assert lib.hasInfix "@pgdog:6432/postgres" lemonades.sops.templates."teldrive.env".content;
+assert builtins.hasAttr "gluetun" lemonades.virtualisation.quadlet.containers;
+assert
+  lemonades.virtualisation.quadlet.containers.gluetun.containerConfig.environments.SERVER_COUNTRIES
+  == "India";
+assert
+  lemonades.virtualisation.quadlet.containers.gluetun.containerConfig.environments.FIREWALL_INPUT_PORTS
+  == "3128,8080";
+assert
+  lemonades.virtualisation.quadlet.containers.gluetun.containerConfig.environments.FIREWALL_OUTBOUND_SUBNETS
+  == "100.64.0.0/10,10.89.0.0/24";
+assert
+  lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.networks
+  == [ "container:gluetun" ];
+assert builtins.elem lemonades.virtualisation.quadlet.containers.gluetun.ref
+  lemonades.virtualisation.quadlet.containers.teldrive.unitConfig.Requires;
+assert builtins.elem lemonades.virtualisation.quadlet.containers.gluetun.ref
+  lemonades.virtualisation.quadlet.containers.teldrive.unitConfig.PartOf;
+assert lib.hasInfix "@10.89.0.1:6432/postgres" lemonades.sops.templates."teldrive.env".content;
 assert
   lemonades.virtualisation.quadlet.containers.teldrive.containerConfig.image
   == "ghcr.io/tgdrive/teldrive:dev";
@@ -160,10 +177,8 @@ assert builtins.elem lemonades.virtualisation.quadlet.containers.pgdog.ref
   stashServe.unitConfig.Requires;
 assert stashServe.containerConfig.environments.RCLONE_VFS_CACHE_MAX_SIZE == "600G";
 assert stashServe.containerConfig.environments.RCLONE_DIR_CACHE_TIME == "24h";
-assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "384Mi";
-assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_STREAMS == "2";
-assert stashServe.containerConfig.environments.RCLONE_VFS_READ_CHUNK_SIZE == "64Mi";
-assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://teldrive:8080";
+assert stashServe.containerConfig.environments.RCLONE_VFS_READ_AHEAD == "512Mi";
+assert stashServe.containerConfig.environments.RCLONE_TELDRIVE_API_HOST == "http://gluetun:8080";
 assert builtins.elem "/mnt/drive/stash/images:/home/nonroot/.cache/stash/images"
   stashServe.containerConfig.volumes;
 assert builtins.elem "/mnt/drive/stash/rclone:/home/nonroot/.cache/rclone"

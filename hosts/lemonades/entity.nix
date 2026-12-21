@@ -3,9 +3,11 @@ _: {
     postgres.primaryHost = "netcup";
     postgres.proxyHost = "lemonades";
     stash.cacheDir = "/mnt/drive/stash";
+    gluetun.serverCountries = "India";
     teldrive = {
       runWorkers = false;
       reverseProxy = false;
+      useGluetunNetwork = true;
     };
 
     # Niri uses the external MST monitors for the docked desktop.

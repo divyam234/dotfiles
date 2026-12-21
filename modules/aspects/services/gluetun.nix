@@ -1,6 +1,22 @@
 { den, ... }:
 {
-  den.aspects.gluetun = { user, ... }: {
+  den.schema.host =
+    { lib, ... }:
+    {
+      options.gluetun = lib.mkOption {
+        type = lib.types.submodule {
+          options.serverCountries = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Comma-separated Gluetun SERVER_COUNTRIES value; overrides SERVER_HOSTNAMES when set.";
+          };
+        };
+        default = { };
+        description = "Host-specific Gluetun VPN settings.";
+      };
+    };
+
+  den.aspects.gluetun = { host, user, ... }: {
     nixosSecrets = [ "nordvpn/private_key" ];
 
     nixos =
@@ -23,10 +39,16 @@
             environments = {
               VPN_SERVICE_PROVIDER = "nordvpn";
               VPN_TYPE = "wireguard";
-              SERVER_HOSTNAMES = "nl850.nordvpn.com,nl1258.nordvpn.com";
-              FIREWALL_INPUT_PORTS = "3128";
-              FIREWALL_OUTBOUND_SUBNETS = "100.64.0.0/10";
-            };
+              FIREWALL_INPUT_PORTS = "3128,8080";
+              # 100.64.0.0/10: tailnet; 10.89.0.0/24: local svc bridge for containers sharing this namespace.
+              FIREWALL_OUTBOUND_SUBNETS = "100.64.0.0/10,10.89.0.0/24";
+            }
+            // (
+              if host.gluetun.serverCountries != null then
+                { SERVER_COUNTRIES = host.gluetun.serverCountries; }
+              else
+                { SERVER_HOSTNAMES = "nl850.nordvpn.com,nl1258.nordvpn.com"; }
+            );
             addCapabilities = [ "NET_ADMIN" ];
             devices = [ "/dev/net/tun:/dev/net/tun" ];
             sysctl = {
