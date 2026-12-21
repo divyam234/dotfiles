@@ -1,10 +1,10 @@
-# Official Nura SM8250 7.3.0 release; independent of Capri's kernel.
+# divyam234/linux 7.4 fork with Nura SM8250 and Lemonades support.
 { fetchzip }:
 {
-  version = "7.3.0";
-  modDirVersion = "7.3.0";
+  version = "7.4.0";
+  modDirVersion = "7.4.0";
   src = fetchzip {
-    url = "https://gitlab.nura.eco/soc/qualcomm-sm8250/linux/-/archive/b483ab5235518cada49a23867023f47ded7aae94/linux-b483ab5235518cada49a23867023f47ded7aae94.tar.gz";
-    hash = "sha256-OB+jovVwHV/8Qy839iSoHktMpJmOHmcBQ4z2vepXVRc=";
+    url = "https://github.com/divyam234/linux/archive/2524256956709defc6a8888a268c450ff77eb3dd.tar.gz";
+    hash = "sha256-5i1+F74T0AGSFT9GT+vMfhHVvPYPA3cq9GzT1NJsOhg=";
   };
 }

@@ -11,15 +11,6 @@
 let
   inherit (import ./source.nix { inherit fetchzip; }) version src modDirVersion;
 
-  series = lib.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
-    lib.splitString "\n" (builtins.readFile ./patches/series)
-  );
-
-  kernelPatches = map (name: {
-    name = lib.removeSuffix ".patch" (baseNameOf name);
-    patch = ./patches + "/${name}";
-  }) series;
-
   # System-wide options shared with the other Qualcomm handsets.
   nixosCommon = import ../../../packages/kernel/nixos.nix { inherit lib; };
   qualcommCommon = import ../../../packages/kernel/qualcomm.nix { inherit lib; };
@@ -376,7 +367,7 @@ buildPhoneLinux {
     randstructSeed
     features
     ;
-  kernelPatches = kernelPatches ++ (args.kernelPatches or [ ]);
+  kernelPatches = args.kernelPatches or [ ];
   inherit modDirVersion;
   structuredExtraConfig =
     nixosCommon // qualcommCommon // baseSettings // settings // structuredExtraConfig;
