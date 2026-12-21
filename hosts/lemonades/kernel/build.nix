@@ -54,9 +54,6 @@ let
     FUNCTION_TRACER = yes;
     DYNAMIC_FTRACE = yes;
     DYNAMIC_FTRACE_WITH_DIRECT_CALLS = yes;
-    # Nura 7.3 uses DEBUG_WX rather than the newer CHECK_WX symbol.
-    CHECK_WX = no;
-    DEBUG_WX = yes;
     SYSTEM_TRUSTED_KEYS = freeform "\"\"";
 
   };
@@ -291,9 +288,10 @@ let
     # Droidloom Android cell runtime: private binderfs, PSI (lmkd), built-in veth
     # cell networking and DMA-BUF heaps are boot-time requirements; they must be
     # built in because this kernel ships without a /lib/modules tree.
-    # Nura 7.3 uses the C Binder driver and separate binderfs.
-    ANDROID_BINDER_IPC = yes;
-    ANDROID_BINDERFS = yes;
+    # Linux 7.4 replaced the C Binder driver with Rust Binder.
+    RUST = yes;
+    ANDROID_BINDER_IPC_RUST = yes;
+    ANDROID_BINDER_DEVICES = freeform "\"binder,hwbinder,vndbinder\"";
     VETH = yes;
     DMABUF_HEAPS = yes;
     DMABUF_HEAPS_SYSTEM = yes;
