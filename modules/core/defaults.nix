@@ -27,7 +27,6 @@ in
     nix-pkgs = {
       url = "github:divyam234/nix-pkgs";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
     };
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
@@ -89,13 +88,14 @@ in
         {
           imports = [
             inputs.sops-nix.homeManagerModules.sops
-            inputs.nix-pkgs.homeManagerModules.default
+            inputs.nix-pkgs.homeManagerModules.luciole
+            inputs.nix-pkgs.homeManagerModules.umbriel
           ];
           home.stateVersion = "26.05";
           home.packages = [ pkgs.sops ];
           _module.args.secrets = secrets;
           nixpkgs = packagePolicy // {
-            overlays = lib.mkAfter dotBootstrap.additionalOverlays;
+            overlays = lib.mkAfter dotBootstrap.overlays;
           };
           sops.age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
           sops.secrets = secrets.declare (secrets.select homeSecrets);

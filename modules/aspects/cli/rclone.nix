@@ -48,6 +48,7 @@
         '';
       in
       {
+        programs.rclone.enable = true;
         home.packages = [ (lib.hiPrio rclone) ];
       };
   };

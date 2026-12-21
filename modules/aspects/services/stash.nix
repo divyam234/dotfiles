@@ -68,7 +68,7 @@
                 containerConfig = {
                   image = "ghcr.io/elevatedai/stash:latest";
                   exec = [ "serve" ];
-                  # Match rclone-webdav VFS settings, plus an explicit size cap.
+                  # Bound the VFS cache size while retaining long-lived entries.
                   environments = {
                     RCLONE_VFS_CACHE_MODE = "full";
                     RCLONE_VFS_CACHE_MAX_SIZE = "600G";

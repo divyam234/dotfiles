@@ -64,6 +64,10 @@ assert lib.all
     lemonades
   ];
 assert builtins.hasAttr userName netcup.home-manager.users;
+assert userHome.programs.rclone.enable;
+assert lemonadesHome.programs.rclone.enable;
+assert userHome.programs.rclone.remotes == { };
+assert lemonadesHome.programs.rclone.remotes == { };
 assert builtins.hasAttr hostName netcup.services.restic.backups;
 assert !(builtins.hasAttr "opencode/tui.json" userHome.xdg.configFile);
 assert builtins.hasAttr "opencode/cli.json" userHome.xdg.configFile;

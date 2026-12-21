@@ -328,9 +328,6 @@
     },
     "nix-pkgs": {
       "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
         "luciole": "luciole",
         "nixpkgs": [
           "nixpkgs"
@@ -338,11 +335,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1797816411,
-        "narHash": "sha256-3VvHLhooAllxy9tjc0QhisbU1R/7ST+onMN0GucU3XM=",
+        "lastModified": 1797866505,
+        "narHash": "sha256-AEkoYU5f3VRAzDvdbmNyyxa2bFltmjDfKbtvEtqHw/Y=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "d1edbfcb391afbd752222f9273e9851f5624b78a",
+        "rev": "7101d6583ed52797911eda1de4278f63f1ba3e9f",
         "type": "github"
       },
       "original": {
