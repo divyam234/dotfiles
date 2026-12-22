@@ -7,11 +7,11 @@
         home.packages = with pkgs; [
           aria2
           bind.dnsutils
-          hydra
           cloudflared
           curl
           curlie
           doggo
+          gdl
           gost
           gping
           httpie
