@@ -21,6 +21,7 @@
           ddcutil
           upower
           sonora
+          stremio-linux-shell
         ];
 
         xdg.mimeApps = {
