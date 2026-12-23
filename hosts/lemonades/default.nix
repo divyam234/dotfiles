@@ -5,6 +5,7 @@
       base
       phone
       desktop
+      agy
       security-workstation
       oci-base
       gluetun
