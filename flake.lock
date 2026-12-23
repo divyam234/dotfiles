@@ -335,11 +335,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1798026496,
-        "narHash": "sha256-lJD2gOUzDaFKvm43VomSXQiIBibgjvmbZD3Zgc0nxDI=",
+        "lastModified": 1798031171,
+        "narHash": "sha256-ovmc5GfbgVVRH5M+0/baw7/XVOOr8BSb7b8A7QdaVR8=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "08b37c22975b61bf1643c8af6573e8ed0a04cf67",
+        "rev": "b3f297c49a3c3880a367f6130e6ac59a9b8056d4",
         "type": "github"
       },
       "original": {
