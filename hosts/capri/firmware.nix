@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -11,32 +12,32 @@ let
   stockRoot = "/run/capri-stock";
   dmName = "capri-stock-vendor";
   tools = pkgs.callPackage ./firmware/build.nix { };
-  # Only three small generic blobs are not on the stock partitions. Copy just
-  # those instead of putting all of linux-firmware (~1.9 GB) in the closure.
-  genericFirmware =
-    pkgs.runCommand "capri-generic-firmware"
-      {
-        nativeBuildInputs = [
-          pkgs.xz
-          pkgs.zstd
-        ];
-      }
-      ''
-        for f in ath10k/WCN3990/hw1.0/firmware-5.bin qca/cmbtfw12.tlv qca/cmnv12.bin; do
-          src=${pkgs.linux-firmware}/lib/firmware/$f
-          install -d "$out/lib/firmware/$(dirname "$f")"
-          if [ -e "$src" ]; then
-            install -m644 "$src" "$out/lib/firmware/$f"
-          elif [ -e "$src.zst" ]; then
-            zstd -dc "$src.zst" > "$out/lib/firmware/$f"
-          elif [ -e "$src.xz" ]; then
-            xz -dc "$src.xz" > "$out/lib/firmware/$f"
-          else
-            echo "missing $f in linux-firmware" >&2
-            exit 1
-          fi
-        done
-      '';
+  # Only three small generic blobs are not on the stock partitions. Fetch just
+  # those files from the pinned linux-firmware tag; never pull the whole
+  # linux-firmware package (~660 MB) onto the build host or the phone.
+  firmwareTag = "20261124";
+  fetchBlob =
+    path: sha256:
+    pkgs.fetchurl {
+      name = builtins.baseNameOf path;
+      url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/${firmwareTag}/${path}";
+      inherit sha256;
+    };
+  blobs = {
+    "ath10k/WCN3990/hw1.0/firmware-5.bin" =
+      fetchBlob "ath10k/WCN3990/hw1.0/firmware-5.bin" "fef6539e0127579536bc977be57a90d018b83f2931fedc3a8870fbe38d6c4127";
+    "qca/cmbtfw12.tlv" =
+      fetchBlob "qca/cmbtfw12.tlv" "8153326b7750eb119e1d386cbe782f0fa044821f692b13a56362080ea21194a2";
+    "qca/cmnv12.bin" =
+      fetchBlob "qca/cmnv12.bin" "71138720716049971aefb5acdfde7e1fa4195353c6c443eab618e237c24fb0ae";
+  };
+  genericFirmware = pkgs.runCommand "capri-generic-firmware" { } (
+    lib.concatStrings (
+      lib.mapAttrsToList (path: blob: ''
+        install -Dm644 ${blob} "$out/lib/firmware/${path}"
+      '') blobs
+    )
+  );
   stage = ''
     set -eu
     slot=a
