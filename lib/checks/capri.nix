@@ -18,6 +18,7 @@ assert builtins.elem "qca/cmnv12.bin" capri.boot.initrd.extraFirmwarePaths;
 assert builtins.elem "initrd.target" initrdFirmwareService.wantedBy;
 assert builtins.elem "multi-user.target" firmwareService.wantedBy;
 assert kernel.structuredExtraConfig.QCOM_PD_MAPPER == lib.kernel.yes;
+assert kernel.structuredExtraConfig.WATCHDOG_HANDLE_BOOT_ENABLED == lib.kernel.yes;
 assert !(capri.systemd.services ? capri-qrtr-ns);
 assert !(capri.systemd.services ? capri-pd-mapper);
 assert !(capri.systemd.services ? capri-wifi-driver);
