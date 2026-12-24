@@ -6,7 +6,6 @@
       server
       audio
       phone
-      librespot
       oci-service
       requires-domain
     ];
