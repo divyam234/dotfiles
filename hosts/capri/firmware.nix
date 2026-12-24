@@ -11,6 +11,32 @@ let
   stockRoot = "/run/capri-stock";
   dmName = "capri-stock-vendor";
   tools = pkgs.callPackage ./firmware/build.nix { };
+  # Only three small generic blobs are not on the stock partitions. Copy just
+  # those instead of putting all of linux-firmware (~1.9 GB) in the closure.
+  genericFirmware =
+    pkgs.runCommand "capri-generic-firmware"
+      {
+        nativeBuildInputs = [
+          pkgs.xz
+          pkgs.zstd
+        ];
+      }
+      ''
+        for f in ath10k/WCN3990/hw1.0/firmware-5.bin qca/cmbtfw12.tlv qca/cmnv12.bin; do
+          src=${pkgs.linux-firmware}/lib/firmware/$f
+          install -d "$out/lib/firmware/$(dirname "$f")"
+          if [ -e "$src" ]; then
+            install -m644 "$src" "$out/lib/firmware/$f"
+          elif [ -e "$src.zst" ]; then
+            zstd -dc "$src.zst" > "$out/lib/firmware/$f"
+          elif [ -e "$src.xz" ]; then
+            xz -dc "$src.xz" > "$out/lib/firmware/$f"
+          else
+            echo "missing $f in linux-firmware" >&2
+            exit 1
+          fi
+        done
+      '';
   stage = ''
     set -eu
     slot=a
@@ -100,7 +126,7 @@ let
 in
 {
   hardware.firmware = [
-    pkgs.linux-firmware
+    genericFirmware
     pkgs.wireless-regdb
   ];
   # Qualcomm userspace servers require uncompressed .jsn and firmware blobs.
