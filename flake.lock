@@ -235,11 +235,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797947730,
-        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
+        "lastModified": 1798081427,
+        "narHash": "sha256-jG8yArUAT/y+3AZhlIkb5jQvKiLwk5zS7Osvq5U5FvY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
+        "rev": "46141248e1f027240150fe3c140c25ec66523efa",
         "type": "github"
       },
       "original": {
@@ -335,11 +335,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1798031171,
-        "narHash": "sha256-ovmc5GfbgVVRH5M+0/baw7/XVOOr8BSb7b8A7QdaVR8=",
+        "lastModified": 1798080687,
+        "narHash": "sha256-HEqpJahIgRPF+D6hZ9Z9qYHlaMIGtF+b/kfBy3TMBTs=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "b3f297c49a3c3880a367f6130e6ac59a9b8056d4",
+        "rev": "dc420714714b26e2e79184e71ef8d6f2335d7c82",
         "type": "github"
       },
       "original": {
@@ -551,11 +551,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797950062,
-        "narHash": "sha256-v0E5iSS/DlDbxtBZJZcBNqzJ711M0kXJE1c4DIv3W2M=",
+        "lastModified": 1798083336,
+        "narHash": "sha256-eD9UexLHRjKvaLGBVcaolbe5JtktwYiVbv7ahNKJ2FY=",
         "owner": "tgdrive",
         "repo": "teldrive",
-        "rev": "9f47bb09dced008444350589dff4310079fb5818",
+        "rev": "e245015e1be52e36931aff08fb8c6e19a11abd92",
         "type": "github"
       },
       "original": {
