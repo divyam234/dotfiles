@@ -70,7 +70,7 @@ let
     ATH10K_SNOC = module;
     QCOM_Q6V5_PAS = module;
     RPMSG_QCOM_GLINK_RPM = yes;
-    QCOM_PD_MAPPER = no;
+    QCOM_PD_MAPPER = yes;
 
     # Retain Capri's downstream audio hardware support.
     PINCTRL_SM4250_LPASS_LPI = yes;

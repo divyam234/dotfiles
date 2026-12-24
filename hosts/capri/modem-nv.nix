@@ -1,12 +1,10 @@
 {
-  lib,
   pkgs,
   ...
 }:
 let
   nvDir = "/run/capri-rmtfs/by-partlabel";
   wifi = import ./modem/wifi-tools.nix { inherit pkgs; };
-  firmware = pkgs.callPackage ./firmware/build.nix { };
   startModem = pkgs.writeShellApplication {
     name = "capri-start-wifi-modem";
     runtimeInputs = [
@@ -17,9 +15,9 @@ let
     ];
     text = ''
       set -euo pipefail
-      # Wait until the RMTFS (14), PD Mapper (64), and TFTP (4096)
-      # QRTR endpoints are published; Type=simple alone is insufficient.
-      for service in 14 64 4096; do
+      # Wait until RMTFS (14) and TFTP (4096) publish on the in-kernel QRTR
+      # nameserver; QCOM_PD_MAPPER (64) binds in-kernel during rproc prepare.
+      for service in 14 4096; do
         ready=0
         for _ in $(seq 1 20); do
           if qrtr-lookup "$service" | grep -Eq "^[[:space:]]*''${service}[[:space:]]"; then
@@ -34,15 +32,27 @@ let
         fi
       done
       modprobe qcom_q6v5_pas
-      state=/sys/class/remoteproc/remoteproc0/state
-      test -e "$state" || { echo "Capri modem remoteproc0 missing" >&2; exit 1; }
+      for proc in /sys/class/remoteproc/remoteproc*; do
+        test -r "$proc/name" || continue
+        if [ "$(cat "$proc/name")" = modem ]; then
+          state="$proc/state"
+          break
+        fi
+      done
+      test -n "''${state:-}" && test -e "$state" || {
+        echo "Capri modem remoteproc missing" >&2
+        exit 1
+      }
       case "$(cat "$state")" in
-        running) exit 0 ;;
+        running) ;;
         offline) echo start > "$state" ;;
         *) echo "Unexpected modem remoteproc state: $(cat "$state")" >&2; exit 1 ;;
       esac
       for _ in $(seq 1 40); do
-        test "$(cat "$state")" = running && exit 0
+        if [ "$(cat "$state")" = running ]; then
+          modprobe ath10k_snoc
+          exit 0
+        fi
         sleep 1
       done
       echo "Capri modem failed to reach running state" >&2
@@ -88,10 +98,6 @@ let
 in
 {
   config = {
-    hardware.firmware = [ firmware ];
-    # Qualcomm userspace servers require uncompressed .jsn and firmware blobs.
-    hardware.firmwareCompression = "none";
-    environment.etc."wifi/WCNSS_qcom_cfg.ini".source = "${firmware}/etc/wifi/WCNSS_qcom_cfg.ini";
     networking = {
       networkmanager.enable = true;
       modemmanager.enable = false;
@@ -103,33 +109,11 @@ in
     ];
 
     systemd.services = {
-      capri-qrtr-ns = {
-        description = "Qualcomm QRTR name service for Capri";
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          Type = "simple";
-          ExecStart = "${pkgs.qrtr}/bin/qrtr-ns -f 1";
-          Restart = "on-failure";
-          RestartSec = "2s";
-        };
-      };
-      capri-pd-mapper = {
-        description = "Qualcomm protection-domain service mapper";
-        wantedBy = [ "multi-user.target" ];
-        requires = [ "capri-qrtr-ns.service" ];
-        after = [ "capri-qrtr-ns.service" ];
-        serviceConfig = {
-          Type = "simple";
-          ExecStart = "${wifi.pdMapper}/bin/pd-mapper";
-          Restart = "on-failure";
-          RestartSec = "2s";
-        };
-      };
       capri-tqftpserv = {
         description = "Qualcomm firmware file server with tested Capri fallback";
         wantedBy = [ "multi-user.target" ];
-        requires = [ "capri-qrtr-ns.service" ];
-        after = [ "capri-qrtr-ns.service" ];
+        requires = [ "capri-firmware.service" ];
+        after = [ "capri-firmware.service" ];
         serviceConfig = {
           Type = "simple";
           ExecStart = "${wifi.tqftpserv}/bin/tqftpserv";
@@ -139,36 +123,26 @@ in
           StateDirectoryMode = "0700";
         };
       };
-      # Wi-Fi uses the modem remote processor but does not require a cellular
-      # data connection, ModemManager, or a SIM card.
+      # Wi-Fi uses the modem remote processor (auto_boot=false in mainline)
+      # after RMTFS and TQFTPSERV are listening; QRTR NS and PD Mapper run
+      # in-kernel.
       capri-modem-start = {
-        description = "Start Capri Qualcomm modem remoteproc for WLAN";
+        description = "Start Capri Qualcomm modem remoteproc and WCN3990 WLAN";
         wantedBy = [ "multi-user.target" ];
         requires = [
+          "capri-firmware.service"
           "capri-rmtfs.service"
-          "capri-pd-mapper.service"
           "capri-tqftpserv.service"
         ];
         after = [
+          "capri-firmware.service"
           "capri-rmtfs.service"
-          "capri-pd-mapper.service"
           "capri-tqftpserv.service"
         ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = "${startModem}/bin/capri-start-wifi-modem";
-        };
-      };
-      capri-wifi-driver = {
-        description = "Load Capri WCN3990 WLAN driver after modem startup";
-        wantedBy = [ "multi-user.target" ];
-        requires = [ "capri-modem-start.service" ];
-        after = [ "capri-modem-start.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.kmod}/bin/modprobe ath10k_snoc";
         };
       };
       # RMTFS -r reads raw NV with O_RDONLY and shadows requested writes in
@@ -188,14 +162,8 @@ in
       capri-rmtfs = {
         description = "Capri RMTFS using read-only raw NV partitions";
         wantedBy = [ "multi-user.target" ];
-        requires = [
-          "capri-modem-nv-readonly.service"
-          "capri-qrtr-ns.service"
-        ];
-        after = [
-          "capri-modem-nv-readonly.service"
-          "capri-qrtr-ns.service"
-        ];
+        requires = [ "capri-modem-nv-readonly.service" ];
+        after = [ "capri-modem-nv-readonly.service" ];
         serviceConfig = {
           Type = "simple";
           ExecStart = "${pkgs.rmtfs}/bin/rmtfs -P -r -o ${nvDir}";

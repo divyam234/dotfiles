@@ -15,6 +15,7 @@
       imports = [
         ./hardware.nix
         ./storage.nix
+        ./firmware.nix
         ./audio.nix
         ./modem-nv.nix
         ./screen-button.nix
