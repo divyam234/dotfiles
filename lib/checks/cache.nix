@@ -1,7 +1,9 @@
 {
+  capri,
   homelab,
   ideapad,
   laptop,
+  lemonades,
   netcup,
 }:
 let
@@ -10,6 +12,8 @@ let
     ideapad
     homelab
     netcup
+    capri
+    lemonades
   ];
   substituter = "http://127.0.0.1:7745";
   publicKey = "nix-cache-1:833kjCWb6yhgpaUIez65hOJBJUZDkns+ybXW/WJMsYI=";

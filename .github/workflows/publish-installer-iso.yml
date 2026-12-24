@@ -68,8 +68,8 @@ jobs:
 
           nix build ".#${MACHINE}-installer-iso" \
             --out-link result \
-            --option extra-substituters 'http://127.0.0.1:7745 https://attic.xuyh0120.win/lantian' \
-            --option extra-trusted-public-keys 'nix-cache-1:833kjCWb6yhgpaUIez65hOJBJUZDkns+ybXW/WJMsYI= lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc='
+            --option extra-substituters 'http://127.0.0.1:7745' \
+            --option extra-trusted-public-keys 'nix-cache-1:833kjCWb6yhgpaUIez65hOJBJUZDkns+ybXW/WJMsYI='
 
       - name: Download rclone
         env:

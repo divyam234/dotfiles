@@ -1,14 +1,18 @@
 {
+  capri,
   homelab,
   ideapad,
   laptop,
+  lemonades,
   netcup,
 }:
 let
   hosts = [
+    capri
     homelab
     ideapad
     laptop
+    lemonades
     netcup
   ];
   hasAdGuardCertificate =

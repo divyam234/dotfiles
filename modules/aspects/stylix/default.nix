@@ -68,6 +68,7 @@
         stylix = {
           enable = true;
           enableReleaseChecks = false;
+          overlays.enable = false;
           polarity = "dark";
           base16Scheme = ./nord.yaml;
           image = ../../../theme/wallpaper.png;

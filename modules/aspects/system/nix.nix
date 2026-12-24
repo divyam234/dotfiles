@@ -30,7 +30,6 @@
               "@wheel"
               user.userName
             ];
-            auto-optimise-store = true;
             warn-dirty = false;
             use-xdg-base-directories = true;
           };

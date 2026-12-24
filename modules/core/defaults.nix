@@ -78,12 +78,14 @@ in
         {
           config,
           homeSecrets,
+          osConfig ? null,
           pkgs,
           ...
         }@args:
         let
           host = args.host or null;
           secrets = dotfilesLib.secrets.for { inherit config host; };
+          useGlobalPkgs = osConfig != null && (osConfig.home-manager.useGlobalPkgs or false);
         in
         {
           imports = [
@@ -94,11 +96,13 @@ in
           home.stateVersion = "26.05";
           home.packages = [ pkgs.sops ];
           _module.args.secrets = secrets;
+          sops.age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
+          sops.secrets = secrets.declare (secrets.select homeSecrets);
+        }
+        // lib.optionalAttrs (!useGlobalPkgs) {
           nixpkgs = packagePolicy // {
             overlays = lib.mkAfter dotBootstrap.overlays;
           };
-          sops.age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
-          sops.secrets = secrets.declare (secrets.select homeSecrets);
         };
       nixos =
         {

@@ -23,9 +23,11 @@
         capri = import ../lib/checks/capri.nix { inherit capri lib; };
         cache = import ../lib/checks/cache.nix {
           inherit
+            capri
             homelab
             ideapad
             laptop
+            lemonades
             netcup
             ;
         };
@@ -46,21 +48,26 @@
           pkgs = self.nixosConfigurations.ideapad.pkgs;
         };
         laptop = import ../lib/checks/laptop.nix { inherit home laptop; };
+        lemonades = import ../lib/checks/lemonades.nix { inherit lemonades; };
         netcup = import ../lib/checks/netcup.nix { inherit lemonades lib netcup; };
         security = import ../lib/checks/security.nix {
           inherit
+            capri
             homelab
             ideapad
             laptop
+            lemonades
             netcup
             ;
         };
         secrets = import ../lib/checks/secrets.nix {
           inherit
+            capri
             home
             homelab
             ideapad
             laptop
+            lemonades
             netcup
             ;
         };
@@ -148,10 +155,7 @@
       checks = {
         dot = self.packages.${system}.dot.tests.behavior;
         formatter = pkgs.runCommand "dotfiles-format-check" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
-          cp -r ${../.} source
-          chmod -R u+w source
-          cd source
-          find . -name '*.nix' -print0 | xargs -0 nixfmt --check
+          find ${../.} -name '*.nix' -print0 | xargs -0 nixfmt --check
           touch $out
         '';
 

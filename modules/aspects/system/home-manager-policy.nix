@@ -14,7 +14,7 @@
           }
         )
       ];
-      useGlobalPkgs = false;
+      useGlobalPkgs = true;
       useUserPackages = true;
       backupFileExtension = "hm-bak";
       extraSpecialArgs = {
