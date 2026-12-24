@@ -47,7 +47,7 @@
                 secretEnvironment = {
                   STASH_DATABASE_URL = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?sslmode=disable";
                   STASH_SECRET_KEY = secrets.stash.secret_key;
-                  RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false";
+                  RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false&cache_ttl=0s";
                 };
                 dependsOn = [
                   config.virtualisation.quadlet.containers.pgdog.ref
@@ -114,7 +114,7 @@
                 secretEnvironment = {
                   STASH_DATABASE_URL = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?sslmode=disable";
                   STASH_SECRET_KEY = secrets.stash.secret_key;
-                  RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false";
+                  RCLONE_CONFIG = "postgres://${secrets.postgres.user}:${secrets.postgres.password}@pgdog:6432/postgres?schema=rclone&init_schema=false&cache_ttl=0s";
                   STASH_CAMOFOX_API_KEY = secrets.camofox.api_key;
                 };
                 dependsOn = [
