@@ -6,10 +6,15 @@ Home Manager installs the executable and its Fish completions together.
 
 ```console
 dot build laptop
-dot switch                 # current hostname
+dot switch                 # sync, refresh cache, and switch current host
+dot switch netcup homelab  # sequential rollout across multiple hosts
+dot switch all             # sequential rollout across every configured host
+dot status all             # inspect Git & nix-cache status across the fleet
+dot pull all               # sync every host with git pull --rebase
+dot cache refresh all      # refresh binary cache proxy on every host
+dot clean all              # clean old Nix generations on every host
 dot home bhunter@laptop
 dot fmt
-dot cache refresh
 dot --repo /path/to/dotfiles update
 ```
 
@@ -25,57 +30,53 @@ only `dot` itself: no Nix evaluation, git/nh commands, or network access.
 Rebuild Home Manager after adding a target. Repository overrides use the
 installed target list, not the other checkout's live outputs.
 
-`dot cache refresh` asks the running binary cache proxy to download, validate,
-and save the latest index. It reports the index hash, publication timestamp,
-and path count only after success; failures return a nonzero exit status.
-No checkout, sudo, or service restart is needed. The default proxy URL is
-`http://127.0.0.1:7745`; use `dot cache refresh --url URL` for a different address.
-Activate the updated NixOS cache service before using this command. It refreshes
-the proxy index, not Nix's separate evaluation or negative narinfo caches.
+## Sync, Activation, and Multi-Host Operations
 
-`switch`, `test`, `boot`, and `home` activate configurations. `iso` requires an
-explicit host; only hosts exposing an installer output can build one. Destructive
-disk flashing intentionally remains available only through `just flash-iso`.
+`dot switch`, `dot test`, `dot boot`, `dot pull`, `dot clean`, `dot status`,
+and `dot cache refresh` all accept `[host...|all]`. Omitting a host targets
+the current machine; specifying one or more hosts (or `all`) runs sequentially
+with per-host `==> <host>` headers and a pass/fail summary at the end.
 
-For `dot test`, `dot switch`, and `dot boot`, a target matching the local
-hostname is built and activated locally. For a different target, `dot` connects
-over SSH, clones `https://github.com/divyam234/dotfiles.git` if the remote checkout
-is missing, runs `git pull --ff-only`, then runs `nh os test/switch/boot` there.
-Clone or pull failures stop before activation. Remote deployments use pushed
-changes, not your local checkout; run `dot push` first to publish local changes.
-Existing remote working-tree changes are subject to Git's normal pull behavior;
-`dot` never resets them. The target's hostname must resolve through normal SSH
-configuration and working SSH access (for example, Tailscale MagicDNS/SSH must
-be reachable). The remote account must have working privilege escalation for
-`nh` to build and activate NixOS. The SSH user is selected by your normal SSH
-configuration; `dot` does not hardcode one. `dot build` remains a local build,
-even when a host is specified. Remote activation uses the same remote path rules
-as `dot pull HOST` below, and needs no local checkout. Git and `nh` must be
-installed on the target, with Git upstream access configured.
+Before activating (`switch`, `test`, `boot`) or pulling (`pull`), `dot` runs
+the same sync pipeline locally or over SSH:
 
-`dot pull` fast-forwards the local checkout. `dot pull HOST` does the same
-locally when HOST matches this machine; otherwise it runs Git over SSH on HOST,
-without activating anything or requiring a local checkout. Remote pulls use the
-remote account's `DOTFILES_DIR`, falling back to its `~/dotfiles`. For a different
-remote path, use `dot --repo /remote/path pull HOST`. Paths are passed literally;
-use an absolute path rather than `~`. The remote checkout must already exist and
-have Git upstream authentication configured. Pulls always use `--ff-only` and
-never reset or discard changes.
+1. Auto-clones `https://github.com/divyam234/dotfiles.git` if the checkout is missing.
+2. Fails fast if the checkout has uncommitted/untracked changes (`git status --porcelain`),
+   an in-progress Git operation (rebase/merge/cherry-pick/revert/bisect),
+   a detached `HEAD`, or no upstream tracking branch.
+3. Runs `git fetch --prune` followed by `git pull --rebase`.
 
-`dot push` runs `git add .`, then `omp --no-session commit --no-changelog --push`
-in the local checkout selected by `--repo`, `DOTFILES_DIR`, or `~/dotfiles`.
-It stages all non-ignored changes in that checkout, including deletions and new
-files. If staging fails, it stops before running `omp`. It does not accept a host
-or use SSH. `omp` must be available on your PATH.
+For `switch`, `test`, and `boot`, `dot` then refreshes the host's `nix-cache`
+proxy (`POST http://127.0.0.1:7745/-/refresh`, warning and continuing if the
+proxy or `curl` is unavailable) before running `nh os <action> . -H <host>`.
+Pass `--reset` on `switch`, `test`, `boot`, or `pull` to abort any in-progress
+Git operation and discard uncommitted/untracked changes (`git reset --hard HEAD`
+and `git clean -fd`, preserving gitignored files) before syncing. Pass
+`--no-sync` to skip the Git clean check/pull (cannot be combined with `--reset`),
+or `--no-refresh` to skip the cache refresh.
 
-`dot` deliberately has no all-machine check command. Command/completion tests
-can be run on their own with `nix build .#checks.x86_64-linux.dot`.
+When activating a remote host, `dot` warns if your local checkout has
+uncommitted changes or unpushed commits (since remote hosts pull from GitHub;
+run `dot push` first). SSH invocations use `-o ConnectTimeout=10`, with `-t`
+for interactive commands (`switch`, `test`, `boot`, `clean`) and
+`-o BatchMode=yes` for non-interactive commands (`pull`, `status`,
+`cache refresh`).
 
-For development, run `go test ./...` in `packages/dot`. The checked-in
-`targets.json` is empty; unit tests supply their own targets, and Nix replaces
-the file with real output names when packaging. Subprocess tests never build
-or activate a configuration. `dot completion fish` generates the completion
-script installed by Nix; Cobra also supports Bash, Zsh, and PowerShell.
+## Other Commands
+
+- `dot cache refresh [host...|all]` triggers `POST /-/refresh` on the local
+  or remote `nix-cache` proxy (`--url` overrides `http://127.0.0.1:7745`).
+- `dot status [host...|all]` prints repository path, branch/commit, working
+  tree cleanliness, upstream ahead/behind counts, and `/healthz` proxy status.
+- `dot push` runs `git add .` followed by
+  `omp --no-session commit --no-changelog --push` in the local checkout.
+- `dot build [host]` runs a local `nh os build`. `iso` requires an explicit
+  host. Destructive disk flashing remains available only through `just flash-iso`.
+
+## Development
+
+Run `go test ./...` in `packages/dot`. Command/completion tests can be run on
+their own with `nix build .#checks.<system>.dot`.
 
 After switching Home Manager, start a new Fish session so an already-loaded old
 `dot` function and completion do not shadow the installed command.

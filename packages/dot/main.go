@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/user"
@@ -30,13 +31,17 @@ type targets struct {
 }
 
 type runner func(cmd *cobra.Command, dir, tool string, args []string) error
+type outputRunner func(cmd *cobra.Command, dir, tool string, args []string) (string, error)
 
 type app struct {
-	targets  targets
-	repo     string
-	hostname func() (string, error)
-	username func() (string, error)
-	run      runner
+	targets    targets
+	repo       string
+	hostname   func() (string, error)
+	username   func() (string, error)
+	run        runner
+	output     outputRunner
+	httpClient *http.Client
+	cacheURL   string
 }
 
 func newApp(config targets) *app {
@@ -50,7 +55,8 @@ func newApp(config targets) *app {
 			}
 			return u.Username, nil
 		},
-		run: runProcess,
+		run:    runProcess,
+		output: runProcessOutput,
 	}
 }
 
@@ -72,33 +78,33 @@ func (a *app) command() *cobra.Command {
 		panic(err)
 	}
 
+	root.AddCommand(a.targetCommand("build [host]", "Build NixOS without activating",
+		a.targets.Hosts, a.hostname, "nh", func(target string) []string {
+			return []string{"os", "build", ".", "-H", target}
+		}))
 	for _, command := range []struct{ name, description string }{
-		{"build", "Build NixOS without activating"},
-		{"switch", "Build and activate NixOS permanently"},
-		{"test", "Activate NixOS until reboot"},
-		{"boot", "Install NixOS for the next boot"},
+		{"switch", "Sync dotfiles, refresh cache, and activate NixOS permanently"},
+		{"test", "Sync dotfiles, refresh cache, and activate NixOS until reboot"},
+		{"boot", "Sync dotfiles, refresh cache, and install NixOS for the next boot"},
 	} {
-		root.AddCommand(a.targetCommand(command.name+" [host]", command.description,
-			a.targets.Hosts, a.hostname, "nh", func(target string) []string {
-				return []string{"os", command.name, ".", "-H", target}
-			}, command.name == "test" || command.name == "switch" || command.name == "boot"))
+		root.AddCommand(a.activationCommand(command.name, command.description))
 	}
 	root.AddCommand(a.targetCommand("home [user@host]", "Build and activate standalone Home Manager",
 		a.targets.Homes, a.defaultHome, "nh", func(target string) []string {
 			return []string{"home", "switch", ".", "-c", target}
-		}, false))
+		}))
 	root.AddCommand(a.targetCommand("eval [host]", "Evaluate NixOS",
 		a.targets.Hosts, a.hostname, "nix", func(target string) []string {
 			return []string{"eval", ".#nixosConfigurations." + strconv.Quote(target) + ".config.system.build.toplevel.drvPath"}
-		}, false))
+		}))
 	root.AddCommand(a.targetCommand("eval-hm [user@host]", "Evaluate standalone Home Manager",
 		a.targets.Homes, a.defaultHome, "nix", func(target string) []string {
 			return []string{"eval", ".#homeConfigurations." + strconv.Quote(target) + ".config.home.username"}
-		}, false))
+		}))
 	root.AddCommand(a.targetCommand("iso HOST", "Build an installer ISO (explicit host required)",
 		a.targets.Hosts, nil, "nix", func(target string) []string {
 			return []string{"build", ".#" + target + "-installer-iso"}
-		}, false))
+		}))
 
 	root.AddCommand(a.simpleCommand("fmt", "Format tracked Nix files", "nix", "fmt"))
 	root.AddCommand(a.simpleCommand("fmt-check", "Check diff whitespace", "git", "diff", "--check"))
@@ -107,9 +113,10 @@ func (a *app) command() *cobra.Command {
 	root.AddCommand(a.simpleCommand("update-commit", "Update inputs and commit the lock file", "nix", "flake", "update", "--commit-lock-file"))
 	root.AddCommand(a.pullCommand())
 	root.AddCommand(a.pushCommand())
-	root.AddCommand(a.simpleCommand("clean", "Clean old Nix generations using nh", "nh", "clean", "all"))
+	root.AddCommand(a.statusCommand())
+	root.AddCommand(a.cleanCommand())
 	root.AddCommand(a.simpleCommand("write-flake", "Regenerate flake.nix", "nix", "run", ".#write-flake", "--show-trace"))
-	root.AddCommand(cacheCommand())
+	root.AddCommand(a.cacheCommand())
 	root.AddCommand(&cobra.Command{
 		Use: "completion SHELL", Short: "Generate shell completions",
 		ValidArgs: []string{"bash", "fish", "powershell", "zsh"},
@@ -128,6 +135,165 @@ func (a *app) command() *cobra.Command {
 		},
 	})
 	return root
+}
+
+func (a *app) activationCommand(action, description string) *cobra.Command {
+	var opts activationOptions
+	cmd := &cobra.Command{
+		Use:               action + " [host...|all]",
+		Short:             description,
+		ValidArgsFunction: a.completeHosts(true, true),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if opts.reset && opts.noSync {
+				return errors.New("--reset cannot be used with --no-sync")
+			}
+			hosts, err := a.resolveHostTargets(args)
+			if err != nil {
+				return err
+			}
+			warnedLocal := false
+			return a.runForHosts(cmd, hosts, func(host string, remote bool) error {
+				nhArgs := []string{"os", action, ".", "-H", host}
+				if remote {
+					if !warnedLocal {
+						warnedLocal = true
+						a.warnLocalChangesForRemote(cmd)
+					}
+					return a.remoteActivation(cmd, host, nhArgs, opts)
+				}
+				var repo string
+				if opts.noSync {
+					repo, err = a.requireLocalRepo()
+				} else {
+					repo, err = a.syncLocalRepo(cmd, opts.reset)
+				}
+				if err != nil {
+					return err
+				}
+				if !opts.noRefresh {
+					if err := refreshCache(cmd.Context(), a.cacheClient(), a.effectiveCacheURL(), cmd.OutOrStdout()); err != nil {
+						fmt.Fprintf(cmd.ErrOrStderr(), "warning: cache refresh failed: %v (continuing)\n", err)
+					}
+				}
+				return a.run(cmd, repo, "nh", nhArgs)
+			})
+		},
+	}
+	cmd.Flags().BoolVar(&opts.noSync, "no-sync", false, "Skip Git clean check and git pull --rebase")
+	cmd.Flags().BoolVar(&opts.noRefresh, "no-refresh", false, "Skip binary cache proxy refresh")
+	cmd.Flags().BoolVar(&opts.reset, "reset", false, "Abort in-progress Git ops and discard uncommitted/untracked changes before syncing")
+	return cmd
+}
+
+func (a *app) cleanCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:               "clean [host...|all]",
+		Short:             "Clean old Nix generations using nh on local or remote hosts",
+		ValidArgsFunction: a.completeHosts(true, true),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return a.execute(cmd, "nh", []string{"clean", "all"})
+			}
+			hosts, err := a.resolveHostTargets(args)
+			if err != nil {
+				return err
+			}
+			return a.runForHosts(cmd, hosts, func(host string, remote bool) error {
+				if !remote {
+					return a.execute(cmd, "nh", []string{"clean", "all"})
+				}
+				return a.remoteClean(cmd, host)
+			})
+		},
+	}
+}
+
+func (a *app) resolveHostTargets(args []string) ([]string, error) {
+	if len(args) == 0 {
+		current, err := a.hostname()
+		if err != nil {
+			return nil, fmt.Errorf("determine default target: %w", err)
+		}
+		if !slices.Contains(a.targets.Hosts, current) {
+			return nil, fmt.Errorf("unknown target %q; available: %s", current, strings.Join(a.targets.Hosts, ", "))
+		}
+		return []string{current}, nil
+	}
+	if slices.Contains(args, "all") {
+		if len(args) > 1 {
+			return nil, errors.New(`"all" cannot be combined with specific host targets`)
+		}
+		if len(a.targets.Hosts) == 0 {
+			return nil, errors.New("no hosts configured")
+		}
+		return slices.Clone(a.targets.Hosts), nil
+	}
+	var resolved []string
+	for _, host := range args {
+		if !slices.Contains(a.targets.Hosts, host) {
+			return nil, fmt.Errorf("unknown target %q; available: %s", host, strings.Join(a.targets.Hosts, ", "))
+		}
+		if !slices.Contains(resolved, host) {
+			resolved = append(resolved, host)
+		}
+	}
+	return resolved, nil
+}
+
+func (a *app) runForHosts(cmd *cobra.Command, hosts []string, fn func(host string, remote bool) error) error {
+	current, err := a.hostname()
+	if err != nil {
+		return fmt.Errorf("determine current hostname: %w", err)
+	}
+	if len(hosts) == 1 {
+		return fn(hosts[0], hosts[0] != current)
+	}
+	var failed []string
+	var firstErr error
+	for i, host := range hosts {
+		if i > 0 {
+			fmt.Fprintln(cmd.OutOrStdout())
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "==> %s\n", host)
+		if err := fn(host, host != current); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "error (%s): %v\n", host, err)
+			failed = append(failed, host)
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	succeeded := len(hosts) - len(failed)
+	if len(failed) == 0 {
+		fmt.Fprintf(cmd.OutOrStdout(), "\nSummary: %d/%d succeeded\n", succeeded, len(hosts))
+		return nil
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "\nSummary: %d/%d succeeded; failed: %s\n", succeeded, len(hosts), strings.Join(failed, ", "))
+	return fmt.Errorf("failed on %s: %w", strings.Join(failed, ", "), firstErr)
+}
+
+func (a *app) completeHosts(allowAll, multi bool) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	return func(_ *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		if !multi && len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		if slices.Contains(args, "all") {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		var matches []string
+		if allowAll && len(args) == 0 && strings.HasPrefix("all", prefix) {
+			matches = append(matches, "all")
+		}
+		for _, host := range a.targets.Hosts {
+			if slices.Contains(args, host) {
+				continue
+			}
+			if strings.HasPrefix(host, prefix) {
+				matches = append(matches, host)
+			}
+		}
+		return matches, cobra.ShellCompDirectiveNoFileComp
+	}
 }
 
 func writeFishCompletion(root *cobra.Command, out io.Writer) error {
@@ -181,7 +347,7 @@ func (a *app) simpleCommand(name, description, tool string, args ...string) *cob
 	}
 }
 
-func (a *app) targetCommand(use, description string, choices []string, defaultTarget func() (string, error), tool string, arguments func(string) []string, activate bool) *cobra.Command {
+func (a *app) targetCommand(use, description string, choices []string, defaultTarget func() (string, error), tool string, arguments func(string) []string) *cobra.Command {
 	validate := cobra.MaximumNArgs(1)
 	if defaultTarget == nil {
 		validate = cobra.ExactArgs(1)
@@ -213,21 +379,7 @@ func (a *app) targetCommand(use, description string, choices []string, defaultTa
 			if !slices.Contains(choices, target) {
 				return fmt.Errorf("unknown target %q; available: %s", target, strings.Join(choices, ", "))
 			}
-			commandArgs := arguments(target)
-			if activate {
-				currentHost := target
-				if len(args) != 0 {
-					var err error
-					currentHost, err = a.hostname()
-					if err != nil {
-						return fmt.Errorf("determine current hostname: %w", err)
-					}
-				}
-				if target != currentHost {
-					return a.remoteActivation(cmd, target, commandArgs)
-				}
-			}
-			return a.execute(cmd, tool, commandArgs)
+			return a.execute(cmd, tool, arguments(target))
 		},
 	}
 }
@@ -248,7 +400,7 @@ func (a *app) defaultHome() (string, error) {
 	return username + "@" + hostname, nil
 }
 
-func (a *app) execute(cmd *cobra.Command, tool string, args []string) error {
+func (a *app) resolveLocalRepo() (string, error) {
 	repo := a.repo
 	if repo == "" {
 		repo = os.Getenv("DOTFILES_DIR")
@@ -256,20 +408,36 @@ func (a *app) execute(cmd *cobra.Command, tool string, args []string) error {
 	if repo == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return fmt.Errorf("find home directory: %w", err)
+			return "", fmt.Errorf("find home directory: %w", err)
 		}
 		repo = filepath.Join(home, "dotfiles")
 	}
 	repo, err := filepath.Abs(repo)
 	if err != nil {
-		return fmt.Errorf("resolve repository: %w", err)
+		return "", fmt.Errorf("resolve repository: %w", err)
+	}
+	return repo, nil
+}
+
+func (a *app) requireLocalRepo() (string, error) {
+	repo, err := a.resolveLocalRepo()
+	if err != nil {
+		return "", err
 	}
 	info, err := os.Stat(filepath.Join(repo, "flake.nix"))
 	if err != nil {
-		return fmt.Errorf("no accessible flake.nix in %q (use --repo PATH or DOTFILES_DIR): %w", repo, err)
+		return "", fmt.Errorf("no accessible flake.nix in %q (use --repo PATH or DOTFILES_DIR): %w", repo, err)
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("flake.nix in %q is not a regular file", repo)
+		return "", fmt.Errorf("flake.nix in %q is not a regular file", repo)
+	}
+	return repo, nil
+}
+
+func (a *app) execute(cmd *cobra.Command, tool string, args []string) error {
+	repo, err := a.requireLocalRepo()
+	if err != nil {
+		return err
 	}
 	return a.run(cmd, repo, tool, args)
 }
@@ -289,6 +457,22 @@ func runProcess(cmd *cobra.Command, dir, tool string, args []string) error {
 		return &processError{fmt.Errorf("%s: %w", tool, err)}
 	}
 	return nil
+}
+
+func runProcessOutput(cmd *cobra.Command, dir, tool string, args []string) (string, error) {
+	child := exec.CommandContext(cmd.Context(), tool, args...)
+	child.Dir = dir
+	var stdout, stderr bytes.Buffer
+	child.Stdout = &stdout
+	child.Stderr = &stderr
+	if err := child.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg != "" {
+			return "", &processError{fmt.Errorf("%s: %s: %w", tool, msg, err)}
+		}
+		return "", &processError{fmt.Errorf("%s: %w", tool, err)}
+	}
+	return stdout.String(), nil
 }
 
 func exitCode(err error) int {

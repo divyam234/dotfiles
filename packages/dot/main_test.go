@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,20 +29,64 @@ type invocation struct {
 func testApp(t *testing.T) (*app, *[]invocation, string) {
 	t.Helper()
 	repo := filepath.Join(t.TempDir(), "repo with spaces")
-	if err := os.Mkdir(repo, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(repo, "flake.nix"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("DOTFILES_DIR", repo)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/healthz":
+			fmt.Fprintln(w, "ok")
+		case "/-/refresh":
+			fmt.Fprintf(w, `{"sha256":%q,"generated_at":"2026-12-25T10:00:00Z","paths":42}`, strings.Repeat("a", 64))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
 	a := newApp(targets{Hosts: []string{"laptop", "netcup"}, Homes: []string{"alice@laptop"}})
 	a.hostname = func() (string, error) { return "laptop", nil }
 	a.username = func() (string, error) { return "alice", nil }
+	a.httpClient = server.Client()
+	a.cacheURL = server.URL
+
 	calls := new([]invocation)
 	a.run = func(_ *cobra.Command, dir, tool string, args []string) error {
 		*calls = append(*calls, invocation{dir, tool, args})
 		return nil
+	}
+	a.output = func(_ *cobra.Command, _ string, tool string, args []string) (string, error) {
+		if tool == "git" && len(args) > 0 {
+			switch args[0] {
+			case "rev-parse":
+				if slices.Contains(args, "--git-dir") {
+					return ".git\n", nil
+				}
+				if slices.Contains(args, "@{u}") {
+					return "origin/main\n", nil
+				}
+				if slices.Contains(args, "--short") {
+					return "abc1234\n", nil
+				}
+			case "status":
+				return "", nil
+			case "symbolic-ref":
+				return "main\n", nil
+			case "log":
+				return "latest commit\n", nil
+			case "rev-list":
+				if slices.Contains(args, "--left-right") {
+					return "0\t0\n", nil
+				}
+				return "0\n", nil
+			}
+		}
+		return "", nil
 	}
 	return a, calls, repo
 }
@@ -58,28 +104,52 @@ func execute(a *app, args ...string) (string, error) {
 func TestDispatch(t *testing.T) {
 	tests := []struct {
 		args []string
-		tool string
-		want []string
+		want []invocation
 	}{
-		{[]string{"build"}, "nh", []string{"os", "build", ".", "-H", "laptop"}},
-		{[]string{"build", "netcup"}, "nh", []string{"os", "build", ".", "-H", "netcup"}},
-		{[]string{"switch"}, "nh", []string{"os", "switch", ".", "-H", "laptop"}},
-		{[]string{"test"}, "nh", []string{"os", "test", ".", "-H", "laptop"}},
-		{[]string{"boot"}, "nh", []string{"os", "boot", ".", "-H", "laptop"}},
-		{[]string{"home"}, "nh", []string{"home", "switch", ".", "-c", "alice@laptop"}},
-		{[]string{"home", "alice@laptop"}, "nh", []string{"home", "switch", ".", "-c", "alice@laptop"}},
-		{[]string{"eval"}, "nix", []string{"eval", `.#nixosConfigurations."laptop".config.system.build.toplevel.drvPath`}},
-		{[]string{"eval", "netcup"}, "nix", []string{"eval", `.#nixosConfigurations."netcup".config.system.build.toplevel.drvPath`}},
-		{[]string{"eval-hm"}, "nix", []string{"eval", `.#homeConfigurations."alice@laptop".config.home.username`}},
-		{[]string{"iso", "laptop"}, "nix", []string{"build", ".#laptop-installer-iso"}},
-		{[]string{"fmt"}, "nix", []string{"fmt"}},
-		{[]string{"fmt-check"}, "git", []string{"diff", "--check"}},
-		{[]string{"show"}, "nix", []string{"flake", "show"}},
-		{[]string{"update"}, "nix", []string{"flake", "update"}},
-		{[]string{"update-commit"}, "nix", []string{"flake", "update", "--commit-lock-file"}},
-		{[]string{"pull"}, "git", []string{"pull", "--ff-only"}},
-		{[]string{"clean"}, "nh", []string{"clean", "all"}},
-		{[]string{"write-flake"}, "nix", []string{"run", ".#write-flake", "--show-trace"}},
+		{[]string{"build"}, []invocation{{"REPO", "nh", []string{"os", "build", ".", "-H", "laptop"}}}},
+		{[]string{"build", "netcup"}, []invocation{{"REPO", "nh", []string{"os", "build", ".", "-H", "netcup"}}}},
+		{[]string{"switch"}, []invocation{
+			{"REPO", "git", []string{"fetch", "--prune"}},
+			{"REPO", "git", []string{"pull", "--rebase"}},
+			{"REPO", "nh", []string{"os", "switch", ".", "-H", "laptop"}},
+		}},
+		{[]string{"switch", "--reset"}, []invocation{
+			{"REPO", "git", []string{"reset", "--hard", "HEAD"}},
+			{"REPO", "git", []string{"clean", "-fd"}},
+			{"REPO", "git", []string{"fetch", "--prune"}},
+			{"REPO", "git", []string{"pull", "--rebase"}},
+			{"REPO", "nh", []string{"os", "switch", ".", "-H", "laptop"}},
+		}},
+		{[]string{"switch", "--no-sync", "--no-refresh"}, []invocation{
+			{"REPO", "nh", []string{"os", "switch", ".", "-H", "laptop"}},
+		}},
+		{[]string{"test"}, []invocation{
+			{"REPO", "git", []string{"fetch", "--prune"}},
+			{"REPO", "git", []string{"pull", "--rebase"}},
+			{"REPO", "nh", []string{"os", "test", ".", "-H", "laptop"}},
+		}},
+		{[]string{"boot"}, []invocation{
+			{"REPO", "git", []string{"fetch", "--prune"}},
+			{"REPO", "git", []string{"pull", "--rebase"}},
+			{"REPO", "nh", []string{"os", "boot", ".", "-H", "laptop"}},
+		}},
+		{[]string{"home"}, []invocation{{"REPO", "nh", []string{"home", "switch", ".", "-c", "alice@laptop"}}}},
+		{[]string{"home", "alice@laptop"}, []invocation{{"REPO", "nh", []string{"home", "switch", ".", "-c", "alice@laptop"}}}},
+		{[]string{"eval"}, []invocation{{"REPO", "nix", []string{"eval", `.#nixosConfigurations."laptop".config.system.build.toplevel.drvPath`}}}},
+		{[]string{"eval", "netcup"}, []invocation{{"REPO", "nix", []string{"eval", `.#nixosConfigurations."netcup".config.system.build.toplevel.drvPath`}}}},
+		{[]string{"eval-hm"}, []invocation{{"REPO", "nix", []string{"eval", `.#homeConfigurations."alice@laptop".config.home.username`}}}},
+		{[]string{"iso", "laptop"}, []invocation{{"REPO", "nix", []string{"build", ".#laptop-installer-iso"}}}},
+		{[]string{"fmt"}, []invocation{{"REPO", "nix", []string{"fmt"}}}},
+		{[]string{"fmt-check"}, []invocation{{"REPO", "git", []string{"diff", "--check"}}}},
+		{[]string{"show"}, []invocation{{"REPO", "nix", []string{"flake", "show"}}}},
+		{[]string{"update"}, []invocation{{"REPO", "nix", []string{"flake", "update"}}}},
+		{[]string{"update-commit"}, []invocation{{"REPO", "nix", []string{"flake", "update", "--commit-lock-file"}}}},
+		{[]string{"pull"}, []invocation{
+			{"REPO", "git", []string{"fetch", "--prune"}},
+			{"REPO", "git", []string{"pull", "--rebase"}},
+		}},
+		{[]string{"clean"}, []invocation{{"REPO", "nh", []string{"clean", "all"}}}},
+		{[]string{"write-flake"}, []invocation{{"REPO", "nix", []string{"run", ".#write-flake", "--show-trace"}}}},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -91,7 +161,13 @@ func TestDispatch(t *testing.T) {
 			if _, err := execute(a, tt.args...); err != nil {
 				t.Fatal(err)
 			}
-			want := []invocation{{repo, tt.tool, tt.want}}
+			want := make([]invocation, len(tt.want))
+			for i, inv := range tt.want {
+				if inv.Dir == "REPO" {
+					inv.Dir = repo
+				}
+				want[i] = inv
+			}
 			if !reflect.DeepEqual(*calls, want) {
 				t.Fatalf("got %#v, want %#v", *calls, want)
 			}
@@ -124,17 +200,109 @@ func TestActivationUsesLocalOrRemoteHost(t *testing.T) {
 				wantArgs := []string{"os", action, ".", "-H", tt.target}
 				if tt.current != tt.target {
 					if len(*calls) != 1 || (*calls)[0].Tool != "ssh" || (*calls)[0].Dir != "" ||
-						len((*calls)[0].Args) != 4 || !reflect.DeepEqual((*calls)[0].Args[:3], []string{"-t", "--", tt.target}) {
+						len((*calls)[0].Args) != 6 || !reflect.DeepEqual((*calls)[0].Args[:5], []string{"-o", "ConnectTimeout=10", "-t", "--", tt.target}) {
 						t.Fatalf("unexpected remote invocation: %#v", *calls)
 					}
 					return
 				}
-				want := []invocation{{repo, "nh", wantArgs}}
+				want := []invocation{
+					{repo, "git", []string{"fetch", "--prune"}},
+					{repo, "git", []string{"pull", "--rebase"}},
+					{repo, "nh", wantArgs},
+				}
 				if !reflect.DeepEqual(*calls, want) {
 					t.Fatalf("got %#v, want %#v", *calls, want)
 				}
 			})
 		}
+	}
+}
+
+func TestActivationMultiHostAndAll(t *testing.T) {
+	a, calls, repo := testApp(t)
+	out, err := execute(a, "switch", "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "==> laptop") || !strings.Contains(out, "==> netcup") || !strings.Contains(out, "Summary: 2/2 succeeded") {
+		t.Fatalf("unexpected output: %q", out)
+	}
+	if len(*calls) != 4 || (*calls)[2].Tool != "nh" || (*calls)[2].Dir != repo || (*calls)[3].Tool != "ssh" {
+		t.Fatalf("unexpected calls: %#v", *calls)
+	}
+}
+
+func TestActivationMultiHostContinuesOnFailure(t *testing.T) {
+	a, calls, _ := testApp(t)
+	a.run = func(_ *cobra.Command, dir, tool string, args []string) error {
+		*calls = append(*calls, invocation{dir, tool, args})
+		if tool == "nh" {
+			return errors.New("local failed")
+		}
+		return nil
+	}
+	out, err := execute(a, "switch", "laptop", "netcup")
+	if err == nil || !strings.Contains(out, "Summary: 1/2 succeeded; failed: laptop") {
+		t.Fatalf("err=%v, out=%q", err, out)
+	}
+	// Remote host should still have been attempted.
+	if len(*calls) != 4 || (*calls)[3].Tool != "ssh" {
+		t.Fatalf("expected remote attempt after local failure: %#v", *calls)
+	}
+}
+
+func TestRemoteActivationWarnsOnLocalChanges(t *testing.T) {
+	a, calls, _ := testApp(t)
+	a.output = func(_ *cobra.Command, _ string, tool string, args []string) (string, error) {
+		if tool == "git" && len(args) > 0 {
+			switch args[0] {
+			case "status":
+				return " M flake.nix\n", nil
+			case "rev-list":
+				return "2\n", nil
+			}
+		}
+		return "", nil
+	}
+	out, err := execute(a, "switch", "netcup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "uncommitted changes") || !strings.Contains(out, "2 unpushed commit(s)") {
+		t.Fatalf("expected local warnings, got: %q", out)
+	}
+	if len(*calls) != 1 || (*calls)[0].Tool != "ssh" {
+		t.Fatalf("unexpected calls: %#v", *calls)
+	}
+}
+
+func TestLocalActivationWarnsIfCacheUnreachable(t *testing.T) {
+	a, calls, repo := testApp(t)
+	a.cacheURL = "http://127.0.0.1:1"
+	out, err := execute(a, "switch", "--no-sync")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "warning: cache refresh failed") {
+		t.Fatalf("expected cache warning, got: %q", out)
+	}
+	want := []invocation{{repo, "nh", []string{"os", "switch", ".", "-H", "laptop"}}}
+	if !reflect.DeepEqual(*calls, want) {
+		t.Fatalf("got %#v, want %#v", *calls, want)
+	}
+}
+
+func TestCleanLocalRemoteAndAll(t *testing.T) {
+	a, calls, repo := testApp(t)
+	out, err := execute(a, "clean", "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Summary: 2/2 succeeded") {
+		t.Fatalf("unexpected output: %q", out)
+	}
+	if len(*calls) != 2 || (*calls)[0].Dir != repo || (*calls)[0].Tool != "nh" || (*calls)[1].Tool != "ssh" {
+		t.Fatalf("unexpected calls: %#v", *calls)
 	}
 }
 
@@ -219,11 +387,14 @@ func TestRepositorySelection(t *testing.T) {
 func TestRejectedArgumentsNeverRunTools(t *testing.T) {
 	for _, args := range [][]string{
 		{"unknown"}, {"check"}, {"flash-iso", "/dev/sda"},
-		{"build", "unknown-host"}, {"switch", "unknown-host"}, {"home", "unknown-home"}, {"build", "laptop", "extra"},
+		{"build", "unknown-host"}, {"switch", "unknown-host"}, {"switch", "all", "netcup"}, {"switch", "--reset", "--no-sync"},
+		{"home", "unknown-home"}, {"build", "laptop", "extra"},
 		{"update", "extra"}, {"--repo"}, {"--repo", "/missing", "build"}, {"iso"},
 		{"build", "--unknown-flag"},
 		{"push", "netcup"},
-		{"cache", "refresh", "extra"},
+		{"cache", "refresh", "unknown-host"},
+		{"clean", "unknown-host"},
+		{"status", "unknown-host"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			a, calls, _ := testApp(t)
@@ -259,6 +430,7 @@ func TestHelpAndCompletionNeedNoRepository(t *testing.T) {
 		nil, {"--help"}, {"build", "--help"}, {"completion", "fish"},
 		{"cache", "--help"}, {"cache", "refresh", "--help"}, {"__complete", "cache", ""},
 		{"__complete", "build", ""}, {"__complete", "home", "alice"},
+		{"status", "--help"}, {"clean", "--help"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			a, calls, _ := testApp(t)
@@ -282,6 +454,13 @@ func TestCompletionChoices(t *testing.T) {
 		{[]string{"build", ""}, []string{"laptop", "netcup"}},
 		{[]string{"build", "la"}, []string{"laptop"}},
 		{[]string{"build", "laptop", ""}, nil},
+		{[]string{"switch", ""}, []string{"all", "laptop", "netcup"}},
+		{[]string{"switch", "laptop", ""}, []string{"netcup"}},
+		{[]string{"switch", "all", ""}, nil},
+		{[]string{"pull", ""}, []string{"all", "laptop", "netcup"}},
+		{[]string{"clean", ""}, []string{"all", "laptop", "netcup"}},
+		{[]string{"status", ""}, []string{"all", "laptop", "netcup"}},
+		{[]string{"cache", "refresh", ""}, []string{"all", "laptop", "netcup"}},
 		{[]string{"home", ""}, []string{"alice@laptop"}},
 		{[]string{"eval-hm", "alice"}, []string{"alice@laptop"}},
 		{[]string{"fmt", ""}, nil},

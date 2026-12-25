@@ -39,6 +39,7 @@
 
     host-utilities.nixos = { pkgs, ... }: {
       environment.systemPackages = with pkgs; [
+        curl
         parted
         efibootmgr
         ghostty.terminfo

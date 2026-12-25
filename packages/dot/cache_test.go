@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 func TestCacheRefreshCommand(t *testing.T) {
@@ -29,6 +31,25 @@ func TestCacheRefreshCommand(t *testing.T) {
 	}
 	if requests.Load() != 1 || len(*calls) != 0 {
 		t.Fatalf("requests=%d, subprocess calls=%#v", requests.Load(), *calls)
+	}
+}
+
+func TestCacheRefreshRemoteAndAll(t *testing.T) {
+	a, _, _ := testApp(t)
+	var sshCalls int
+	a.output = func(_ *cobra.Command, _ string, tool string, args []string) (string, error) {
+		if tool == "ssh" {
+			sshCalls++
+			return fmt.Sprintf(`{"sha256":%q,"generated_at":"2026-12-25T10:00:00Z","paths":99}`, strings.Repeat("b", 64)), nil
+		}
+		return "", nil
+	}
+	out, err := execute(a, "cache", "refresh", "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sshCalls != 1 || !strings.Contains(out, "42 paths") || !strings.Contains(out, "99 paths") || !strings.Contains(out, "Summary: 2/2 succeeded") {
+		t.Fatalf("sshCalls=%d, out=%q", sshCalls, out)
 	}
 }
 
