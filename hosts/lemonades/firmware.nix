@@ -8,6 +8,39 @@ let
   # /run survives the systemd initrd switch-root. Keep partition firmware out of
   # the Nix store and never mount Android partitions writable.
   root = "/run/lemonades-firmware";
+  # Fetch only the generic boot-time blobs, not the full linux-firmware package.
+  # Stock partitions override Wi-Fi/Bluetooth firmware after staging.
+  firmwareTag = "20261124";
+  fetchBlob =
+    path: sha256:
+    pkgs.fetchurl {
+      name = builtins.baseNameOf path;
+      url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/${firmwareTag}/${path}";
+      inherit sha256;
+    };
+  blobs = {
+    "ath11k/QCA6390/hw2.0/amss.bin" =
+      fetchBlob "ath11k/QCA6390/hw2.0/amss.bin" "8ab2a06422e3989012df423bb6a156fde2c3feb4cd5db4c5d3588f674dc872ff";
+    "ath11k/QCA6390/hw2.0/m3.bin" =
+      fetchBlob "ath11k/QCA6390/hw2.0/m3.bin" "1921d25edb52f90a7a0acc7275861e14399f904d579aae9f7ab1c4d28533fad6";
+    "ath11k/QCA6390/hw2.0/board-2.bin" =
+      fetchBlob "ath11k/QCA6390/hw2.0/board-2.bin" "4aa9f0fe15e9e2b6f9bb13b7187ed8ce035d9d46fb65fac5d5eba2c4e7edc091";
+    "qcom/a650_gmu.bin" =
+      fetchBlob "qcom/a650_gmu.bin" "df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c";
+    "qcom/a650_sqe.fw" =
+      fetchBlob "qcom/a650_sqe.fw" "c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b";
+    "qca/htbtfw20.tlv" =
+      fetchBlob "qca/htbtfw20.tlv" "3fbe07f93d170b1483c1c7f71bdfd6c98862281bfc10898b8cd537b700f688ec";
+    "qca/htnv20.bin" =
+      fetchBlob "qca/htnv20.bin" "a4c0cbafc102998805679a2947aa82dd3b0abf1a1c0b372f1630b8ea327e2e8a";
+  };
+  genericFirmware = pkgs.runCommand "lemonades-generic-firmware" { } (
+    lib.concatStrings (
+      lib.mapAttrsToList (path: blob: ''
+        install -Dm644 ${blob} "$out/lib/firmware/${path}"
+      '') blobs
+    )
+  );
   # The generic SM8250 ZAP blob fails authentication on OnePlus devices.
   gpuFirmware = pkgs.runCommand "lemonades-gpu-firmware" { } ''
     install -Dm644 ${./firmware/a650_zap.mbn} \
@@ -67,7 +100,7 @@ in
 {
   hardware.firmware = [
     (lib.hiPrio gpuFirmware)
-    pkgs.linux-firmware
+    genericFirmware
     pkgs.wireless-regdb
   ];
   hardware.firmwareCompression = "none";
