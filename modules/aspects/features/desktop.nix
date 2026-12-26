@@ -30,7 +30,6 @@
           settings.General.Experimental = true;
         };
         hardware.logitech.wireless.enable = true;
-        programs.solaar.enable = true;
         security.polkit.enable = true;
         security.soteria.enable = true;
         programs.dconf.enable = true;

@@ -9,7 +9,6 @@
           gnome-disk-utility
           gparted
           localsend
-          mission-center
           pavucontrol
           pdfcraft
           wl-clipboard
