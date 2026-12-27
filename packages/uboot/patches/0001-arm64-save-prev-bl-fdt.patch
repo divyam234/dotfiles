@@ -1,0 +1,97 @@
+diff --git a/arch/arm/lib/Makefile b/arch/arm/lib/Makefile
+index 7b60cec..92052c0 100644
+--- a/arch/arm/lib/Makefile
++++ b/arch/arm/lib/Makefile
+@@ -54,6 +54,9 @@ obj-$(CONFIG_$(PHASE_)SEMIHOSTING) += semihosting.o
+ 
+ ifneq ($(filter y,$(CONFIG_SAVE_PREV_BL_INITRAMFS_START_ADDR) $(CONFIG_SAVE_PREV_BL_FDT_ADDR)),)
+ obj-y += save_prev_bl_data.o
++ifdef CONFIG_ARM64
++obj-y += save_boot_params.o
++endif
+ endif
+ 
+ # obj-$(CONFIG_SAVE_PREV_BL_INITRAMFS_START_ADDR) += save_prev_bl_data.o
+diff --git a/arch/arm/lib/save_boot_params.S b/arch/arm/lib/save_boot_params.S
+new file mode 100644
+index 0000000..99b60fe
+--- /dev/null
++++ b/arch/arm/lib/save_boot_params.S
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++#include <linux/linkage.h>
++
++/* Entry precedes both stack initialization and position-independent fixups. */
++ENTRY(save_boot_params)
++	adrp	x1, saved_prev_bl_x0
++	add	x1, x1, :lo12:saved_prev_bl_x0
++	str	x0, [x1]
++	b	save_boot_params_ret
++ENDPROC(save_boot_params)
+diff --git a/arch/arm/lib/save_prev_bl_data.c b/arch/arm/lib/save_prev_bl_data.c
+index 4357aca..5055efc 100644
+--- a/arch/arm/lib/save_prev_bl_data.c
++++ b/arch/arm/lib/save_prev_bl_data.c
+@@ -14,7 +14,10 @@
+ #include <asm/system.h>
+ #include <asm/armv8/mmu.h>
+ 
+-static ulong reg0 __section(".data");
++#ifdef CONFIG_ARM64
++ulong saved_prev_bl_x0 __section(".data");
++#else
++static ulong saved_prev_bl_x0 __section(".data");
+ 
+ /**
+  * Save x0 register value, assuming previous bootloader set it to
+@@ -22,9 +25,10 @@ static ulong reg0 __section(".data");
+  */
+ void save_boot_params(ulong r0)
+ {
+-	reg0 = r0;
++	saved_prev_bl_x0 = r0;
+ 	save_boot_params_ret();
+ }
++#endif
+ 
+ bool is_addr_accessible(phys_addr_t addr)
+ {
+@@ -46,7 +50,7 @@ bool is_addr_accessible(phys_addr_t addr)
+ 
+ phys_addr_t get_prev_bl_fdt_addr(void)
+ {
+-	return reg0;
++	return saved_prev_bl_x0;
+ }
+ 
+ int save_prev_bl_data(void)
+@@ -55,24 +59,24 @@ int save_prev_bl_data(void)
+ 	int node;
+ 	u64 initrd_start_prop;
+ 
+-	if (!is_addr_accessible((phys_addr_t)reg0))
++	if (!is_addr_accessible((phys_addr_t)saved_prev_bl_x0))
+ 		return -ENODATA;
+ 
+-	fdt_blob = (struct fdt_header *)reg0;
++	fdt_blob = (struct fdt_header *)saved_prev_bl_x0;
+ 	if (!fdt_valid(&fdt_blob)) {
+-		pr_warn("%s: address 0x%lx is not a valid fdt\n", __func__, reg0);
++		pr_warn("%s: address 0x%lx is not a valid fdt\n", __func__, saved_prev_bl_x0);
+ 		return -ENODATA;
+ 	}
+ 
+ 	if (IS_ENABLED(CONFIG_SAVE_PREV_BL_FDT_ADDR))
+-		env_set_addr("prevbl_fdt_addr", (void *)reg0);
++		env_set_addr("prevbl_fdt_addr", (void *)saved_prev_bl_x0);
+ 	if (!IS_ENABLED(CONFIG_SAVE_PREV_BL_INITRAMFS_START_ADDR))
+ 		return 0;
+ 
+ 	node = fdt_path_offset(fdt_blob, "/chosen");
+ 	if (!node) {
+ 		pr_warn("%s: chosen node not found in device tree at addr: 0x%lx\n",
+-					__func__, reg0);
++					__func__, saved_prev_bl_x0);
+ 		return -ENODATA;
+ 	}
+ 	/*

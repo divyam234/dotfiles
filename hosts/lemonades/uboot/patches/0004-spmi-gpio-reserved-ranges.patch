@@ -1,0 +1,111 @@
+Subject: [PATCH] gpio: qcom: skip reserved SPMI GPIO blocks during probe
+
+Some PMICs have holes in their GPIO peripheral map. Honor the standard
+zero-based gpio-reserved-ranges property before touching the hardware,
+and reject requests for those offsets. Do not ignore errors on usable pins.
+
+--- a/drivers/gpio/qcom_spmi_gpio.c
++++ b/drivers/gpio/qcom_spmi_gpio.c
+@@ -164,6 +164,7 @@
+  */
+ struct spmi_pmic_gpio_pad {
+ 	u16		base;
++	bool		reserved;
+ 	bool		is_enabled;
+ 	bool		out_value;
+ 	bool		have_buffer;
+@@ -196,6 +197,8 @@
+ 			       struct spmi_pmic_gpio_pad *pad,
+ 			       unsigned int addr)
+ {
++	if (pad->reserved)
++		return -ENODEV;
+ 	return pmic_reg_read(plat->pmic, pad->base + addr);
+ }
+ 
+@@ -203,6 +206,8 @@
+ 				struct spmi_pmic_gpio_pad *pad,
+ 				unsigned int addr, unsigned int val)
+ {
++	if (pad->reserved)
++		return -ENODEV;
+ 	return pmic_reg_write(plat->pmic, pad->base + addr, val);
+ }
+ 
+@@ -555,6 +560,8 @@
+ 		return -EINVAL;
+ 
+ 	pad = &plat->pads[offset];
++	if (pad->reserved)
++		return -ENODEV;
+ 
+ 	if (pad->input_enabled)
+ 		flags |= GPIOD_IS_IN;
+@@ -623,6 +630,8 @@
+ 		return GPIOF_UNKNOWN;
+ 
+ 	pad = &plat->pads[offset];
++	if (pad->reserved)
++		return GPIOF_UNKNOWN;
+ 
+ 	val = spmi_pmic_gpio_read(plat, pad, PMIC_GPIO_REG_EN_CTL);
+ 	if (!(val >> PMIC_GPIO_REG_MASTER_EN_SHIFT))
+@@ -639,6 +648,7 @@
+ 				     struct ofnode_phandle_args *args)
+ {
+ 	struct gpio_dev_priv *uc_priv = dev_get_uclass_priv(dev);
++	struct qcom_spmi_pmic_gpio_data *plat = dev_get_plat(dev);
+ 
+ 	if (args->args_count < 1)
+ 		return -EINVAL;
+@@ -647,6 +657,8 @@
+ 	desc->offset = args->args[0] - 1;
+ 	if (desc->offset >= uc_priv->gpio_count)
+ 		return -EINVAL;
++	if (plat->pads[desc->offset].reserved)
++		return -ENODEV;
+ 
+ 	if (args->args_count < 2)
+ 		return 0;
+@@ -694,7 +706,9 @@
+ 	struct gpio_dev_priv *uc_priv = dev_get_uclass_priv(dev);
+ 	struct qcom_spmi_pmic_gpio_data *plat = dev_get_plat(dev);
+ 	struct ofnode_phandle_args args;
+-	int i, ret;
++	const fdt32_t *ranges;
++	unsigned int first, count, pin;
++	int i, ret, len;
+ 	u64 pid;
+ 
+ 	plat->dev = dev;
+@@ -729,6 +743,21 @@
+ 	if (!plat->pads)
+ 		return -ENOMEM;
+ 
++	ranges = dev_read_prop(dev, "gpio-reserved-ranges", &len);
++	if (ranges) {
++		if (len <= 0 || len % (2 * sizeof(*ranges)))
++			return -EINVAL;
++		for (i = 0; i < len / (int)sizeof(*ranges); i += 2) {
++			first = fdt32_to_cpu(ranges[i]);
++			count = fdt32_to_cpu(ranges[i + 1]);
++			if (!count || first >= plat->pin_count ||
++			    count > plat->pin_count - first)
++				return -EINVAL;
++			for (pin = first; pin < first + count; pin++)
++				plat->pads[pin].reserved = true;
++		}
++	}
++
+ 	for (i = 0; i < plat->pin_count; ++i) {
+ 		struct spmi_pmic_gpio_pad *pad = &plat->pads[i];
+ 
+@@ -734,6 +763,8 @@
+ 
+ 		pad->base = plat->pid + i * PMIC_GPIO_ADDRESS_RANGE;
+ 
++		if (pad->reserved)
++			continue;
+ 		ret = spmi_pmic_gpio_populate(plat, pad);
+ 		if (ret < 0)
+ 			return ret;

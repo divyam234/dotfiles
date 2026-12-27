@@ -1,0 +1,21 @@
+Subject: [PATCH] arm: lemonades: retain the firmware RPMh command database identity
+
+--- a/arch/arm/mach-snapdragon/qcom-abl-memory.c
++++ b/arch/arm/mach-snapdragon/qcom-abl-memory.c
+@@ -312,6 +312,16 @@
+ 					return ret;
+ 				if (fdt_getprop(src, node, "no-map", NULL)) {
+ 					ret = fdt_setprop(dst, out, "no-map", NULL, 0);
++					if (ret)
++						return ret;
++				}
++				/* The RPMh driver needs the live command database. Its
++				 * driver explicitly maps this reserved range on bind.
++				 */
++				if (IS_ENABLED(CONFIG_ONEPLUS_LEMONADES) &&
++				    start == 0x80860000 && size == 0x20000 &&
++				    !fdt_node_check_compatible(src, node, "qcom,cmd-db")) {
++					ret = fdt_setprop_string(dst, out, "compatible", "qcom,cmd-db");
+ 					if (ret)
+ 						return ret;
+ 				}

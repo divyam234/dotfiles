@@ -1,0 +1,23 @@
+--- a/arch/arm/mach-snapdragon/Kconfig
++++ b/arch/arm/mach-snapdragon/Kconfig
+@@ -18,3 +18,12 @@
++config MOTOROLA_CAPRI
++	bool "Motorola Moto G10 Power XT2127-4"
++	select QCOM_ABL_MEMORY_HANDOFF
++	select QCOM_PHONE_MENU
++	help
++	  Use an internal Capri driver tree while retaining the live ABL RAM
++	  banks and firmware reservations. Android vendor_boot and DTBO are
++	  left unchanged. The board is launched as a header-v3 boot image.
++
+ config SYS_SOC
+ 	default "snapdragon"
+ 
+@@ -39,6 +48,7 @@
+ 	default 0x800000
+ 
+ config LNX_KRNL_IMG_TEXT_OFFSET_BASE
++	default 0x40000000 if MOTOROLA_CAPRI
+ 	default 0x80000000
+ 
+ config SYS_BOARD

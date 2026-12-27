@@ -1,0 +1,79 @@
+{ den, ... }:
+{
+  den.aspects.desktop = { user, ... }: {
+    includes = with den.aspects; [
+      development
+      audio
+      fonts
+      portals
+      desktop-apps
+      gnome-apps
+      brave
+      niri
+      noctalia-greeter
+      noctalia
+      luciole
+      ghostty
+      zed
+      tern
+      sublime
+      nordvpn
+    ];
+
+    nixos =
+      { pkgs, ... }:
+      {
+
+        networking.networkmanager.enable = true;
+        hardware.bluetooth = {
+          enable = true;
+          settings.General.Experimental = true;
+        };
+        hardware.logitech.wireless.enable = true;
+        security.polkit.enable = true;
+        security.soteria.enable = true;
+        programs.dconf.enable = true;
+
+        services = {
+          avahi = {
+            enable = true;
+            openFirewall = true;
+          };
+          dbus.enable = true;
+          gvfs.enable = true;
+          udisks2.enable = true;
+          upower.enable = true;
+          power-profiles-daemon.enable = true;
+          gnome.gnome-keyring.enable = true;
+          blueman.enable = true;
+        };
+
+        users.users.${user.userName}.extraGroups = [
+          "video"
+          "input"
+          "render"
+          "storage"
+        ];
+
+        environment = {
+          systemPackages = [ pkgs.libsecret ];
+          sessionVariables = {
+            GDK_BACKEND = "wayland,x11";
+            NIXOS_OZONE_WL = "1";
+            SDL_VIDEODRIVER = "wayland";
+          };
+        };
+      };
+
+    homeManager = {
+      gtk.enable = true;
+      xdg = {
+        enable = true;
+        userDirs = {
+          enable = true;
+          createDirectories = true;
+        };
+      };
+    };
+  };
+}

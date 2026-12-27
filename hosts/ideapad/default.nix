@@ -1,0 +1,56 @@
+{ den, ... }:
+{
+  den.aspects.ideapad = {
+    includes = with den.aspects; [
+      base
+      workstation
+      oci-base
+    ];
+
+    nixos =
+      { lib, pkgs, ... }:
+      {
+        imports = [ ./disko.nix ];
+
+        boot = {
+          initrd.kernelModules = [
+            "amdgpu"
+            "i915"
+          ];
+        };
+
+        environment = {
+          sessionVariables.LIBVA_DRIVER_NAME = "iHD";
+          systemPackages = with pkgs; [
+            intel-gpu-tools
+            libva-utils
+            mesa-demos
+            nvtop
+            vulkan-tools
+          ];
+        };
+
+        facter.reportPath = ./facter.json;
+
+        fileSystems."/mnt/drive" = {
+          device = "/dev/disk/by-id/ata-ST1000LM035-1RK172_WDE7K055-part1";
+          fsType = "ext4";
+          options = [
+            "nofail"
+            "x-systemd.automount"
+            "x-gvfs-show"
+            "noatime"
+          ];
+        };
+
+        hardware.graphics = {
+          enable = true;
+          enable32Bit = true;
+          extraPackages = [ pkgs.intel-media-driver ];
+        };
+        hardware.i2c.enable = true;
+
+        networking.useDHCP = lib.mkDefault true;
+      };
+  };
+}

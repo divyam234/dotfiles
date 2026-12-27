@@ -1,0 +1,23 @@
+--- a/arch/arm/mach-snapdragon/Kconfig
++++ b/arch/arm/mach-snapdragon/Kconfig
+@@ -18,3 +18,11 @@
++config ONEPLUS_LEMONADES
++	bool "OnePlus 9R (lemonades)"
++	select QCOM_ABL_MEMORY_HANDOFF
++	select BLK
++	help
++	  Keep the boot image DTB on the live ABL control tree and stop the
++	  firmware APSS watchdog before booting NixOS from the internal UFS.
++
+ config SYS_SOC
+ 	default "snapdragon"
+ 
+--- a/arch/arm/mach-snapdragon/Makefile
++++ b/arch/arm/mach-snapdragon/Makefile
+@@ -3,5 +3,6 @@
+ 
+ obj-y += board.o
+ obj-$(CONFIG_QCOM_ABL_MEMORY_HANDOFF) += qcom-abl-memory.o
++obj-$(CONFIG_ONEPLUS_LEMONADES) += lemonades-board.o
+ obj-$(CONFIG_EFI_HAVE_CAPSULE_SUPPORT) += capsule_update.o
+ obj-$(CONFIG_OF_LIVE) += of_fixup.o

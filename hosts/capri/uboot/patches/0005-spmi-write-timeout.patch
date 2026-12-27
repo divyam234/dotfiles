@@ -1,0 +1,17 @@
+Subject: [PATCH] spmi: msm: bound Capri write status polling
+
+--- a/drivers/spmi/spmi-msm.c
++++ b/drivers/spmi/spmi-msm.c
+@@ -163,9 +163,10 @@
+ 	/* Wait till CMD DONE status */
+ 	reg = 0;
+-	while (!reg) {
++	for (int i = 0; i < 1000000 && !reg; i++)
+ 		reg = readl(priv->spmi_chnls + ch_offset +
+ 			    SPMI_REG_STATUS);
+-	}
++	if (!reg)
++		return -ETIMEDOUT;
+ 
+ 	if (reg ^ SPMI_STATUS_DONE) {
+ 		printf("SPMI write failure.\n");

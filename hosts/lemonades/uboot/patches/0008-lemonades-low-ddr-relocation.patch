@@ -1,0 +1,25 @@
+Subject: [PATCH] arm: lemonades: retain low DDR relocation arena
+
+Restore the relocation limit from the earlier Lemonades bring-up
+configuration. Keep the entire U-Boot relocation arena below 3 GiB
+while preserving the existing ABL memory reservation checks. This
+does not enable USB gadget support.
+
+--- a/arch/arm/mach-snapdragon/qcom-abl-memory.c
++++ b/arch/arm/mach-snapdragon/qcom-abl-memory.c
+@@ -473,6 +473,15 @@ phys_addr_t board_get_usable_ram_top(phys_size_t total_size)
+ 	for (i = 0; i < len / sizeof(*banks); i += 2) {
+ 		base = get_unaligned_be64(&banks[i]);
+ 		top = base + get_unaligned_be64(&banks[i + 1]);
++		/*
++		 * Retain the low DDR relocation window used during
++		 * Lemonades bring-up, while excluding the firmware
++		 * reservations in each bank below.
++		 */
++		if (base >= 0xc0000000ULL)
++			continue;
++		if (top > 0xc0000000ULL)
++			top = 0xc0000000ULL;
+ 		do {
+ 			again = false;
+ 			low = base;
