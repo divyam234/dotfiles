@@ -279,7 +279,7 @@
         imports = [
           {
             options.programs.omp.settings = lib.mkOption {
-              type = yaml.type;
+              inherit (yaml) type;
               description = "Settings written to the Oh My Pi agent configuration.";
             };
             config.home.file.".omp/agent/config.yml".source =
