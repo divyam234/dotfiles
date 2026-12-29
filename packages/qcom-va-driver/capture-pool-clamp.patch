@@ -1,0 +1,54 @@
+Subject: [PATCH] decoder: accept kernel-clamped CAPTURE pools
+
+The VA surface count is a preference, not the firmware minimum. Gen1
+can return a smaller pool from REQBUFS. If that pool meets the minimum,
+copy completed frames into VA-owned storage so clients cannot starve
+CAPTURE by holding on to decoded surfaces. Preserve zero-copy when the
+kernel grants the preferred count.
+
+--- a/src/internal.hpp
++++ b/src/internal.hpp
+@@ -219,6 +219,7 @@
+     int render_fd_; // Borrowed from the VA display, which outlives the decoder.
+     FILE *dump_ = nullptr;
+     std::mutex mutex_;
+     bool output_on_ = false, capture_on_ = false;
++    bool copy_capture_ = false;
+     bool source_change_ = false, last_ = false;
+     unsigned width_, height_, preferred_pool_size_, fourcc_;
+--- a/src/decoder.cpp
++++ b/src/decoder.cpp
+@@ -225,8 +225,11 @@
+     trace("CAPTURE pool preferred=%u target=%u firmware-min=%d bytes-per-buffer=%u",
+           preferred_pool_size_, count, minimum.value, fmt.fmt.pix_mp.plane_fmt[0].sizeimage);
+     allocate(CAPTURE, count, capture_);
+-    check(capture_.size() >= count,
+-          "CAPTURE pool too small; apply the Iris gen2 capture-pool kernel patch",
++    check(capture_.size() >= static_cast<unsigned>(minimum.value),
++          "CAPTURE pool below the firmware minimum",
+           VA_STATUS_ERROR_ALLOCATION_FAILED);
++    copy_capture_ = capture_.size() < count;
++    if (copy_capture_)
++        trace("CAPTURE pool clamped to %zu; using copy-out", capture_.size());
+     for (auto &m : capture_) {
+         m->stride = fmt.fmt.pix_mp.plane_fmt[0].bytesperline;
+@@ -360,10 +363,15 @@
+                 auto surface = it->second;
+                 m->data_offset = q.plane.data_offset;
+                 surface->status = VA_STATUS_SUCCESS;
+-                if (surface->persistent_export) {
++                if (surface->persistent_export || copy_capture_) {
+                     // Keep the fd/offset/pitch which the client already imported.
+-                    // CAPTURE selection is owned by the stateful decoder, not VA.
++                    // Copy out of a clamped pool so clients can retain VA surfaces.
+                     try {
+-                        check(bool(surface->memory), "persistent export lost its storage");
+-                        copier_.copy(surface->memory, m, surface->width, surface->height);
++                        auto memory = surface->persistent_export
++                                          ? surface->memory
++                                          : allocate_surface(render_fd_, surface->width,
++                                                             surface->height, fourcc_);
++                        check(bool(memory), "persistent export lost its storage");
++                        copier_.copy(memory, m, surface->width, surface->height);
++                        surface->memory = std::move(memory);
+                     } catch (const Error &e) {

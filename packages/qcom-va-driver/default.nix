@@ -27,6 +27,7 @@ stdenv.mkDerivation {
     ./gen1-encoder.patch
     ./encoder-rate-controls.patch
     ./async-gpu-copy.patch
+    ./capture-pool-clamp.patch
   ];
 
   strictDeps = true;
