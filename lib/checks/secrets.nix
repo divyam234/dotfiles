@@ -48,6 +48,7 @@ let
     "postgres/password"
     "postgres/replication_password"
     "postgres/user"
+    "stash/secret_key"
     "tailscale/oauth_client_secret"
     "teldrive/data_key"
     "teldrive/encryption_key"
@@ -123,6 +124,7 @@ let
     "cloudflare-dns.env"
     "gluetun.env"
     "postgres-replica.env"
+    "stash.env"
     "teldrive.env"
   ];
 in

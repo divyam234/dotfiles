@@ -24,6 +24,7 @@ let
     "postgres/user"
     "postgres/password"
     "postgres/replication_password"
+    "stash/secret_key"
     "teldrive/signing_key"
     "teldrive/data_key"
     "teldrive/encryption_key"

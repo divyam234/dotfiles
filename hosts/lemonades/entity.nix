@@ -2,6 +2,7 @@ _: {
   den.hosts.aarch64-linux.lemonades = {
     postgres.primaryHost = "netcup";
     postgres.proxyHost = "lemonades";
+    stash.cacheDir = "/mnt/drive/stash";
     gluetun.serverCountries = "India";
     teldrive = {
       runWorkers = false;

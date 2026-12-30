@@ -172,12 +172,18 @@ assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat ud
   lemonades.networking.nftables.tables.container-ingress.content;
 assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat drop''
   lemonades.networking.nftables.tables.container-ingress.content;
-assert !(lemonades.virtualisation.quadlet.containers ? stash);
+assert lemonades.virtualisation.quadlet.containers ? stash;
 assert !(netcup.virtualisation.quadlet.containers ? stash-worker);
-assert !(lemonades.sops.secrets ? "stash/secret_key");
-assert !(lemonades.sops.templates ? "stash.env");
-assert !(lib.hasInfix "stash.${domain}" lemonadesCaddyfile);
-assert lemonadesDnsManifest.records == [ ];
+assert lib.hasInfix "stash.${lemonadesDnsManifest.zone}" lemonadesCaddyfile;
+assert
+  lemonadesDnsManifest.records == [
+    {
+      name = "stash.${lemonadesDnsManifest.zone}";
+      proxied = false;
+      type = "A";
+      target = "tailscale-ipv4";
+    }
+  ];
 assert
   !(builtins.elem 8090 (lemonades.networking.firewall.interfaces."br-svc".allowedTCPPorts or [ ]));
 assert lib.hasInfix

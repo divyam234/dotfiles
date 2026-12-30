@@ -12,6 +12,7 @@
       teldrive
       postgres-replica
       pgdog-replica
+      stash-serve
       caddy
       cloudflare-dns
     ];
