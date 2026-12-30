@@ -19,6 +19,7 @@
       redis
       restic
       siyuan
+      stash-worker
       streamweave
       teldrive
       tern-remote

@@ -173,7 +173,7 @@ assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat ud
 assert lib.hasInfix ''iifname != "tailscale0" oifname "br-svc" ct status dnat drop''
   lemonades.networking.nftables.tables.container-ingress.content;
 assert lemonades.virtualisation.quadlet.containers ? stash;
-assert !(netcup.virtualisation.quadlet.containers ? stash-worker);
+assert netcup.virtualisation.quadlet.containers ? stash-worker;
 assert lib.hasInfix "stash.${lemonadesDnsManifest.zone}" lemonadesCaddyfile;
 assert
   lemonadesDnsManifest.records == [

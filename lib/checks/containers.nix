@@ -161,11 +161,11 @@ assert !(homelab.systemd.services.podman-auto-update.serviceConfig ? ExecStart);
 assert
   netcup.virtualisation.quadlet.containers.adguard-cli.containerConfig.networks
   == [ "container:gluetun" ];
-assert !(netcup.virtualisation.quadlet.containers ? stash-worker);
+assert netcup.virtualisation.quadlet.containers ? stash-worker;
 assert !(netcup.virtualisation.quadlet.containers ? stash-embedding);
 assert !(netcup.systemd.services ? stash-embedding);
-assert !(netcup.home-manager.users.bhunter.systemd.user.services ? stash-embedding);
+assert netcup.home-manager.users.bhunter.systemd.user.services ? stash-embedding;
 assert netcup.users.users.bhunter.linger;
-assert !(builtins.elem 8081 (netcup.networking.firewall.interfaces.br-svc.allowedTCPPorts or [ ]));
+assert builtins.elem 8081 (netcup.networking.firewall.interfaces.br-svc.allowedTCPPorts or [ ]);
 assert !(builtins.elem 8081 netcup.networking.firewall.allowedTCPPorts);
 true
