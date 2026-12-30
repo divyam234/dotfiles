@@ -217,17 +217,17 @@
       "flake": false,
       "locked": {
         "host": "gitlab.gnome.org",
-        "lastModified": 1776175984,
-        "narHash": "sha256-RJFlFW8GiMei6oqUGrMkGEvVqOH8U7Q8abc1yK4VKD8=",
+        "lastModified": 1795786243,
+        "narHash": "sha256-N95ScjHYz60XAAkr8qxzXmcevf+PbIB8AJoFBgM14rE=",
         "owner": "GNOME",
         "repo": "gnome-shell",
-        "rev": "e0fdc4c13250e9a9b8ea9594c83925274f4a5dca",
+        "rev": "c3d48039cc35374cd00f05bdb3b36a17809d59a8",
         "type": "gitlab"
       },
       "original": {
         "host": "gitlab.gnome.org",
         "owner": "GNOME",
-        "ref": "50.1",
+        "ref": "51.2",
         "repo": "gnome-shell",
         "type": "gitlab"
       }
@@ -504,11 +504,11 @@
         "tinted-zed": "tinted-zed"
       },
       "locked": {
-        "lastModified": 1798357086,
-        "narHash": "sha256-dvY/ytmWNPpDSwAxn4K+s5An6kCBUnS67cDgmdUOR/w=",
+        "lastModified": 1798616099,
+        "narHash": "sha256-CjExcty+BL7NqdsnnEXSK6nUZUGqkU/a9qPiJG2Ixek=",
         "owner": "divyam234",
         "repo": "stylix",
-        "rev": "f96944cd308a25743abf46ad4d50f36501e81bc1",
+        "rev": "242667ad5976a8a211cb2a263a65f7e2f41b197c",
         "type": "github"
       },
       "original": {
