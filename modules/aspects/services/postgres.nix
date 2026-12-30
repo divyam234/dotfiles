@@ -86,6 +86,10 @@
               "max_slot_wal_keep_size=2GB"
               "-c"
               "hba_file=/etc/postgresql/primary-hba.conf"
+              "-c"
+              "shared_buffers=512MB"
+              "-c"
+              "work_mem=32MB"
             ];
             environments.POSTGRES_DB = "postgres";
             volumes = [
