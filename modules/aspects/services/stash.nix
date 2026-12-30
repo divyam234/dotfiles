@@ -151,9 +151,9 @@
             let
               # Keep the benchmarked weights fixed across llama.cpp updates.
               embeddingModel = pkgs.fetchurl {
-                name = "stash-embeddinggemma-Q8_0.gguf";
-                url = "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf";
-                hash = "sha256-tc6dd6P8Szs5zLVkPDZ3eRHMTrRqZpYurfo/X2BJDWM=";
+                name = "stash-embeddinggemma-2-Q8_0.gguf";
+                url = "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf";
+                hash = "sha256-IYisHeykt33/79YDwndqnXbZ107AGEE5KYLruECwkTU=";
               };
             in
             {
