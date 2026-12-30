@@ -45,6 +45,17 @@ local_address() {
     | jq -er '.[0].prefsrc // .[0].src'
 }
 
+# network-online.target can fire before Wi-Fi/DNS is usable (and a switch
+# that restarts wpa_supplicant takes the link down mid-activation). Wait
+# inside the unit so activation does not record a failed start for what is
+# a transient outage; on expiry fall through and let Restart=on-failure retry.
+for _ in $(seq 1 30); do
+  if curl --silent --output /dev/null --max-time 5 "$api/zones" 2>/dev/null; then
+    break
+  fi
+  sleep 2
+done
+
 zone_response="$(cloudflare --get --data-urlencode "name=$zone" --data-urlencode 'status=active' "$api/zones")"
 zone_id="$(jq -er '.result | if length == 1 then .[0].id else error("expected exactly one active zone") end' <<<"$zone_response")"
 tailscale_ipv4=""

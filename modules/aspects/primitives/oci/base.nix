@@ -201,6 +201,11 @@ in
                         !(lib.any (lib.hasPrefix "container:") config.containerConfig.networks)
                       ) (lib.mkDefault [ name ]);
                       autoUpdate = lib.mkDefault "registry";
+                      # Start from the local image instead of pulling on every
+                      # start: a registry/DNS outage (e.g. Wi-Fi restarting
+                      # during activation) must not fail the unit. The daily
+                      # podman-auto-update timer still rolls images forward.
+                      pull = lib.mkDefault "missing";
                       stopTimeout = lib.mkDefault 60;
                       environmentFiles = lib.mkIf (config.secretEnvironment != { }) [
                         rootConfig.sops.templates."${name}.env".path
