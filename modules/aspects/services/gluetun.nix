@@ -47,7 +47,7 @@
               if host.gluetun.serverCountries != null then
                 { SERVER_COUNTRIES = host.gluetun.serverCountries; }
               else
-                { SERVER_HOSTNAMES = "nl850.nordvpn.com,nl1258.nordvpn.com"; }
+                { SERVER_HOSTNAMES = "nl1259.nordvpn.com,nl1300.nordvpn.com"; }
             );
             addCapabilities = [ "NET_ADMIN" ];
             devices = [ "/dev/net/tun:/dev/net/tun" ];
