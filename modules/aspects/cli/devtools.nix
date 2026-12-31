@@ -55,7 +55,6 @@
           uv
           valgrind
           radare2
-          qemu
           zig
         ];
         home.file.".cargo/config.toml".source = (pkgs.formats.toml { }).generate "cargo-config.toml" {
