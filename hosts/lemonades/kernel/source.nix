@@ -6,8 +6,8 @@
   src = fetchgit {
     name = "source";
     url = "https://github.com/divyam234/linux.git";
-    rev = "91e8eff17e9604b04610cd678d19a03d391a6f5a";
-    hash = "sha256-dffNTakOkYQtDgoWAgZtHOsXR9OQhuYraSChjKBanb0=";
+    rev = "eec86fdd39809010836462205c971fe40e1fcef5";
+    hash = "sha256-nglu+CdccO3FM6rtBtBA6PJKhd//v1Qs18qlpGpN9RE=";
     deepClone = false;
     fetchSubmodules = false;
   };
