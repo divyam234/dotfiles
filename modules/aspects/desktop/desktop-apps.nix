@@ -20,6 +20,7 @@
           ddcutil
           upower
           sonora
+          teldrive-desktop
           stremio-linux-shell
         ];
 
