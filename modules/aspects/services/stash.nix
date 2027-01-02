@@ -9,7 +9,12 @@
             options.cacheDir = lib.mkOption {
               type = lib.types.str;
               default = "/var/cache/stash";
-              description = "Host directory holding Stash image and rclone caches.";
+              description = "Host directory holding Stash rclone cache.";
+            };
+            options.imageCacheDir = lib.mkOption {
+              type = lib.types.str;
+              default = "/var/cache/stash/images";
+              description = "Host directory holding Stash resized image cache (defaults to root storage).";
             };
           };
           default = { };
@@ -41,6 +46,7 @@
             }:
             let
               cacheDir = host.stash.cacheDir;
+              imageCacheDir = host.stash.imageCacheDir;
             in
             {
               virtualisation.quadlet.containers.stash = {
@@ -62,8 +68,8 @@
                     })
                     [
                       cacheDir
-                      "${cacheDir}/images"
                       "${cacheDir}/rclone"
+                      imageCacheDir
                     ];
                 containerConfig = {
                   image = "ghcr.io/elevatedai/stash:latest";
@@ -80,7 +86,7 @@
                     RCLONE_POLL_INTERVAL = "1s";
                   };
                   volumes = [
-                    "${cacheDir}/images:/home/nonroot/.cache/stash/images"
+                    "${imageCacheDir}:/home/nonroot/.cache/stash/images"
                     "${cacheDir}/rclone:/home/nonroot/.cache/rclone"
                   ];
                 };
