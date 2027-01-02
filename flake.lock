@@ -239,11 +239,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798734104,
-        "narHash": "sha256-EBfOTNraBMMW7TN1BMB571D4r5aC3E7eRLOfl+CaSck=",
+        "lastModified": 1798844895,
+        "narHash": "sha256-AX4vn5rMy4MipHmAkZz9Y3eNPwiY9rtiqIqWpJbHh/w=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "74d075d0d6b249101f52b7c9c2ad9f3967442931",
+        "rev": "86e4c5e574927bbf1f3355718c720b2e6d722a6a",
         "type": "github"
       },
       "original": {
@@ -339,11 +339,11 @@
         "umbriel": "umbriel"
       },
       "locked": {
-        "lastModified": 1798772419,
-        "narHash": "sha256-1kkLgi17D+S1EOeqKMphWbb+Z8o+78gXtnaeKjXjbxk=",
+        "lastModified": 1798858109,
+        "narHash": "sha256-n60ya4PhXAeE+wU00pIyJGbBwsmgwCgFaeQGmOnAiAQ=",
         "owner": "divyam234",
         "repo": "nix-pkgs",
-        "rev": "048ac2140901fe53b57a122ac501c8d98f21c0d5",
+        "rev": "6b355d734b59487062d8a301c87a48f17a923094",
         "type": "github"
       },
       "original": {
@@ -369,11 +369,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1798585937,
-        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "lastModified": 1798707818,
+        "narHash": "sha256-TbqgSnCgbXo0j6r/7eFWSHj5cYQFL4CGfG7kNivfRgU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
+        "rev": "11059ad89cac3bcc4be50a035eeceb52e0545eec",
         "type": "github"
       },
       "original": {
@@ -450,11 +450,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798708126,
-        "narHash": "sha256-sT3h7y+LNJZb9RojEr6/eHUKUxtVo3RShpQ3IQosz60=",
+        "lastModified": 1798795950,
+        "narHash": "sha256-OpOk2dqaEnvuQvfkliyimpQR9G92/fgjDtetSJdUW6M=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "a1f0647af3cee99ebb5588c72b326ec46437bd9f",
+        "rev": "102d365c8b4fbe728b5d5342f0bcc4921334281e",
         "type": "github"
       },
       "original": {
@@ -554,11 +554,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798696718,
-        "narHash": "sha256-O0201VGunAzUzM3GmdrYWb76VduB55HGUkiFbfzmBQk=",
+        "lastModified": 1798826575,
+        "narHash": "sha256-49hs/e4Dw3sOE5F+BNrFYyUux0WlEOAv/cEpk0kC0KU=",
         "owner": "tgdrive",
         "repo": "teldrive",
-        "rev": "0fc759ddea66c598546ad63a8ee1151a724b21c5",
+        "rev": "50a6510b050c447d71dd480ee989d38ebacb01db",
         "type": "github"
       },
       "original": {
